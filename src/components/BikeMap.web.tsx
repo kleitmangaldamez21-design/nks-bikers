@@ -2,15 +2,17 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
 import { bounds } from '../lib/geo';
+import { Poi, POI_COLOR } from '../lib/poi';
 import type { LngLat } from '../services/routes';
 import { colors } from '../theme';
 
 const STYLE_URL = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty';
 const SAN_SALVADOR: LngLat = [-89.2182, 13.6929];
 
-export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress }: {
+export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center }: {
   line?: LngLat[]; markers?: LngLat[]; follow?: boolean; showUser?: boolean;
   onLongPress?: (point: LngLat) => void;
+  guide?: LngLat[]; pois?: Poi[]; center?: LngLat;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -49,6 +51,38 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
     if (follow && line.length) m.easeTo({ center: line[line.length - 1], zoom: 15 });
     else if (line.length > 1) m.fitBounds(bounds(line), { padding: 40 });
   }, [ready, follow, lineKey]);
+
+  const guideKey = `${guide.length}:${guide[0]}:${guide[guide.length - 1]}`;
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    const data = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: guide } };
+    const source = m.getSource('guide') as maplibregl.GeoJSONSource | undefined;
+    if (source) source.setData(data);
+    else {
+      m.addSource('guide', { type: 'geojson', data });
+      // Debajo del trazado grabado.
+      m.addLayer({ id: 'guide', type: 'line', source: 'guide', paint: { 'line-color': '#2E9BFF', 'line-width': 7, 'line-opacity': 0.7 } },
+        m.getLayer('line') ? 'line' : undefined);
+    }
+    if (guide.length > 1 && !line.length) m.fitBounds(bounds(guide), { padding: 40 });
+  }, [ready, guideKey]);
+
+  const poiKey = pois.map((p) => p.id).join();
+  useEffect(() => {
+    if (!map.current) return;
+    const created = pois.map((p) => {
+      const marker = new maplibregl.Marker({ color: POI_COLOR[p.kind], scale: 0.7 })
+        .setLngLat(p.lngLat).setPopup(new maplibregl.Popup().setText(p.name)).addTo(map.current!);
+      marker.getElement().addEventListener('click', (e) => { e.stopPropagation(); marker.togglePopup(); });
+      return marker;
+    });
+    return () => created.forEach((c) => c.remove());
+  }, [ready, poiKey]);
+
+  useEffect(() => {
+    if (center) map.current?.easeTo({ center, zoom: 13 });
+  }, [center?.[0], center?.[1]]);
 
   const points = showUser && line.length ? [...markers, line[line.length - 1]] : markers;
   const pointsKey = JSON.stringify(points);

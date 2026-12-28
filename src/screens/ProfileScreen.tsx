@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStack } from '../navigation';
 import { Image, Platform, ScrollView } from 'react-native';
 import { Button, Field, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
@@ -10,6 +13,7 @@ import { getActiveRide } from '../services/tracking';
 
 export default function ProfileScreen() {
   const userId = useUserId();
+  const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const [name, setName] = useState('');
   const [bike, setBike] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -54,6 +58,7 @@ export default function ProfileScreen() {
       <Notice text={error} />
       <Notice text={info} tone="success" />
       <Button title="Guardar" onPress={save} disabled={!loaded} />
+      <Button title="Mi garaje" variant="ghost" onPress={() => nav.navigate('Mi garaje')} />
       <Button title="Cerrar sesión" variant="ghost" onPress={signOut} />
       {Platform.OS === 'web' && <Button title="Política de privacidad" variant="ghost" onPress={openPrivacy} />}
       <Button title="Eliminar mi cuenta" variant="danger" onPress={remove} />

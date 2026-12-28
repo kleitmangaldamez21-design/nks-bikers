@@ -6,6 +6,8 @@ import BikeMap from '../components/BikeMap';
 import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
 import { formatDuration, formatKm } from '../lib/geo';
+import { Poi, POI_COLOR, POI_LABEL, PoiKind } from '../lib/poi';
+import { findPois, Place, searchPlaces } from '../services/places';
 import { calculateRoute, deleteRoute, listRoutes, LngLat, PlannedRoute, saveRoute, SavedRoute } from '../services/routes';
 
 export default function RoutesScreen() {
@@ -15,6 +17,11 @@ export default function RoutesScreen() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [center, setCenter] = useState<LngLat>();
+  const [pois, setPois] = useState<Poi[]>([]);
+  const [notice, setNotice] = useState('');
 
   const refresh = useCallback(() => {
     listRoutes().then(setSaved).catch((e) => setError(errorText(e)));
@@ -22,14 +29,42 @@ export default function RoutesScreen() {
   useFocusEffect(refresh);
 
   async function run(action: () => Promise<void>) {
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setNotice('');
     try { await action(); } catch (e) { setError(errorText(e)); }
     setBusy(false);
   }
 
   const addPoint = (p: LngLat) => {
     if (points.length >= 25) return setError('Máximo 25 puntos.');
-    setPoints([...points, p]); setRoute(null);
+    setPoints([...points, p]); setRoute(null); setPois([]);
+  };
+
+  const search = () => run(async () => {
+    const found = await searchPlaces(query.trim(), points[points.length - 1] ?? [-89.2182, 13.6929]);
+    setPlaces(found);
+    if (!found.length) setNotice('No se encontraron lugares con ese nombre.');
+  });
+
+  const nearby = (kind: PoiKind) => run(async () => {
+    let line = route?.coordinates ?? points.slice(-1);
+    if (!line.length) {
+      const { granted } = await Location.requestForegroundPermissionsAsync();
+      if (!granted) throw new Error('Permite la ubicación o marca un punto en el mapa.');
+      const { coords } = await Location.getCurrentPositionAsync({});
+      line = [[coords.longitude, coords.latitude]];
+      setCenter(line[0]);
+    }
+    const found = await findPois(kind, line);
+    setPois(found);
+    setNotice(found.length ? '' : `No hay ${POI_LABEL[kind].toLowerCase()} registradas en esa zona.`);
+  });
+
+  // La parada se inserta antes del destino.
+  const addStop = (p: LngLat) => {
+    if (points.length >= 25) return setError('Máximo 25 puntos.');
+    setPoints(points.length > 1 ? [...points.slice(0, -1), p, points[points.length - 1]] : [...points, p]);
+    setRoute(null);
+    setNotice('Parada agregada. Toca "Calcular ruta".');
   };
 
   const useMyLocation = () => run(async () => {
@@ -43,15 +78,40 @@ export default function RoutesScreen() {
   return (
     <View style={s.screen}>
       <View style={{ height: '45%' }}>
-        <BikeMap line={route?.coordinates} markers={points} onLongPress={addPoint} />
+        <BikeMap line={route?.coordinates} markers={points} onLongPress={addPoint} pois={pois} center={center} />
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Text style={s.muted}>{Platform.OS === 'web' ? 'Toca' : 'Mantén presionado'} el mapa para marcar inicio, paradas y destino. Puntos: {points.length}</Text>
+        <Field label="Buscar lugar o dirección" value={query} onChangeText={setQuery} onSubmitEditing={() => query.trim() && search()} returnKeyType="search" maxLength={120} />
+        <Button variant="ghost" title="Buscar" onPress={search} disabled={busy || !query.trim()} />
+        {places.map((p) => (
+          <Pressable key={p.id} accessibilityRole="button" onPress={() => { addPoint(p.lngLat); setCenter(p.lngLat); setPlaces([]); setQuery(''); }}>
+            <Card><Text style={s.text}>{p.label}</Text></Card>
+          </Pressable>
+        ))}
+        <Text style={s.muted}>{route ? 'Lugares a lo largo de la ruta' : 'Lugares cerca del último punto o de ti'}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {(Object.keys(POI_LABEL) as PoiKind[]).map((k) => (
+            <View key={k} style={{ flexGrow: 1 }}>
+              <Button variant="ghost" title={`● ${POI_LABEL[k]}`} onPress={() => nearby(k)} disabled={busy} />
+            </View>
+          ))}
+        </View>
         <Notice text={error} />
+        <Notice text={notice} tone="muted" />
+        {pois.slice(0, 15).map((p) => (
+          <Card key={p.id}>
+            <Pressable accessibilityRole="button" onPress={() => setCenter(p.lngLat)}>
+              <Text style={s.text}><Text style={{ color: POI_COLOR[p.kind] }}>● </Text>{p.name}</Text>
+            </Pressable>
+            <Button variant="ghost" title="Agregar como parada" onPress={() => addStop(p.lngLat)} />
+          </Card>
+        ))}
+        {pois.length > 0 && <Button variant="ghost" title="Ocultar lugares" onPress={() => setPois([])} />}
         <Button variant="ghost" title="Agregar mi ubicación como inicio" onPress={useMyLocation} disabled={busy} />
         <Button title="Calcular ruta" loading={busy} disabled={points.length < 2}
           onPress={() => run(async () => setRoute(await calculateRoute(points)))} />
-        {points.length > 0 && <Button variant="ghost" title="Limpiar" onPress={() => { setPoints([]); setRoute(null); }} />}
+        {points.length > 0 && <Button variant="ghost" title="Limpiar" onPress={() => { setPoints([]); setRoute(null); setPois([]); }} />}
         {route && (
           <Card>
             <Text style={s.title}>{formatKm(route.distance_m)} · {formatDuration(route.duration_s)}</Text>

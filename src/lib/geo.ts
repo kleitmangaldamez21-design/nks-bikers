@@ -70,3 +70,25 @@ export function bounds(line: [number, number][]): [number, number, number, numbe
   }
   return [w, s, e, n];
 }
+
+/** Distancia en metros de un punto [lon, lat] a una línea, y metros que faltan hasta el final. */
+export function alongLine(point: [number, number], line: [number, number][]): { off_m: number; left_m: number } {
+  const k = 111320;
+  const cos = Math.cos((point[1] * Math.PI) / 180);
+  const xy = line.map(([lon, lat]) => [(lon - point[0]) * k * cos, (lat - point[1]) * k]);
+  let off = Infinity;
+  let left = 0;
+  let tail = 0; // longitud desde el final del segmento actual hasta el destino
+  for (let i = xy.length - 1; i > 0; i--) {
+    const [ax, ay] = xy[i - 1];
+    const [bx, by] = xy[i];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy);
+    const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (len * len))) : 0;
+    const d = Math.hypot(ax + t * dx, ay + t * dy);
+    if (d < off) { off = d; left = tail + (1 - t) * len; }
+    tail += len;
+  }
+  return { off_m: off, left_m: left };
+}

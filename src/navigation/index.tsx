@@ -8,6 +8,7 @@ import { s } from '../components/ui';
 import { isConfigured, openedFromRecovery, supabase } from '../lib/supabase';
 import AuthScreen from '../screens/AuthScreen';
 import ChecklistScreen from '../screens/ChecklistScreen';
+import GarageScreen from '../screens/GarageScreen';
 import HistoryScreen from '../screens/HistoryScreen';
 import NewPasswordScreen from '../screens/NewPasswordScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -17,7 +18,7 @@ import RoutesScreen from '../screens/RoutesScreen';
 import { colors } from '../theme';
 import { UserIdContext } from './session';
 
-export type RootStack = { Inicio: undefined; Recorrido: { id: string } };
+export type RootStack = { Inicio: undefined; Recorrido: { id: string }; 'Mi garaje': undefined };
 
 const LAST_USER = 'auth:last-user';
 const Stack = createNativeStackNavigator<RootStack>();
@@ -74,6 +75,7 @@ export default function RootNavigator() {
       <NavigationContainer theme={theme}>
         <Stack.Navigator>
           <Stack.Screen name="Inicio" component={Tabs} options={{ headerShown: false }} />
+          <Stack.Screen name="Mi garaje" component={GarageScreen} />
           <Stack.Screen name="Recorrido" component={RideDetailScreen} />
         </Stack.Navigator>
       </NavigationContainer>

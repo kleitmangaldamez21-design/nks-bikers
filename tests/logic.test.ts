@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaultChecklist, mergeChecklist } from '../src/lib/checklist';
-import { bounds, cleanTrack, formatDuration, haversine, rideStats, TrackPoint } from '../src/lib/geo';
+import { kmLeft, serviceTone } from '../src/lib/garage';
+import { parsePois, poiQuery, sample } from '../src/lib/poi';
+import { alongLine, bounds, cleanTrack, formatDuration, haversine, rideStats, TrackPoint } from '../src/lib/geo';
 import { uuid } from '../src/lib/id';
 
 // 0.001° de latitud ≈ 111 m
@@ -45,4 +47,24 @@ test('checklist: un cambio local más nuevo sin subir no se pierde', () => {
   assert.equal(mergeChecklist(local, remote), local);
   assert.equal(mergeChecklist({ ...local, dirty: false }, remote), remote);
   assert.equal(mergeChecklist(null, null).items.length, 10);
+});
+
+test('distancia a la ruta y lo que falta', () => {
+  const line: [number, number][] = [[-89.2, 13.7], [-89.2, 13.71], [-89.2, 13.72]];
+  const on = alongLine([-89.2, 13.705], line);
+  assert.ok(on.off_m < 1 && Math.abs(on.left_m - 1670) < 10);
+  assert.ok(Math.abs(alongLine([-89.199, 13.705], line).off_m - 108) < 3);
+});
+
+test('consulta y lectura de puntos de interés', () => {
+  assert.match(poiQuery('fuel', [[-89.2, 13.7]]), /around:5000,13.70000,-89.20000/);
+  assert.equal(sample(Array.from({ length: 500 }, (_, i) => i), 80).length, 80);
+  const pois = parsePois('fuel', { elements: [{ type: 'way', id: 1, center: { lat: 13, lon: -89 }, tags: { brand: 'X' } }, { id: 2 }] });
+  assert.deepEqual(pois, [{ id: 'way/1', kind: 'fuel', name: 'X', lngLat: [-89, 13] }]);
+});
+
+test('mantenimiento: kilómetros restantes', () => {
+  const s = { id: '1', kind: 'Aceite', done_km: 1000, every_km: 3000 };
+  assert.equal(kmLeft(s, 3800), 200);
+  assert.equal(serviceTone(kmLeft(s, 4100)), 'danger');
 });
