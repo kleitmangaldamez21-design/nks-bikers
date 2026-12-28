@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react';
+import { Image, ScrollView } from 'react-native';
+import { Button, Field, Notice, s } from '../components/ui';
+import { supabase } from '../lib/supabase';
+import { useUserId } from '../navigation/session';
+import { getActiveRide } from '../services/tracking';
+
+export default function ProfileScreen() {
+  const userId = useUserId();
+  const [name, setName] = useState('');
+  const [bike, setBike] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  useEffect(() => {
+    supabase.from('profiles').select('display_name, bike').eq('id', userId).single().then(({ data, error: err }) => {
+      if (err) return setError('No se pudo cargar tu perfil.');
+      setName(data.display_name); setBike(data.bike); setLoaded(true);
+    });
+  }, [userId]);
+
+  async function save() {
+    setError(''); setInfo('');
+    const { error: err } = await supabase.from('profiles')
+      .update({ display_name: name.trim(), bike: bike.trim(), updated_at: new Date().toISOString() }).eq('id', userId);
+    if (err) setError('No se pudo guardar. Revisa tu conexión.');
+    else setInfo('Perfil guardado.');
+  }
+
+  async function signOut() {
+    if (await getActiveRide()) return setError('Finaliza el recorrido en curso antes de cerrar sesión.');
+    await supabase.auth.signOut();
+  }
+
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <Image source={require('../../assets/logo.png')} style={{ width: 120, height: 120, alignSelf: 'center' }} accessibilityLabel="Logo de Nk's Bikers" />
+      <Field label="Nombre o apodo" value={name} onChangeText={setName} maxLength={60} />
+      <Field label="Tu moto (marca y modelo)" value={bike} onChangeText={setBike} maxLength={80} />
+      <Notice text={error} />
+      <Notice text={info} tone="success" />
+      <Button title="Guardar" onPress={save} disabled={!loaded} />
+      <Button title="Cerrar sesión" variant="ghost" onPress={signOut} />
+    </ScrollView>
+  );
+}
