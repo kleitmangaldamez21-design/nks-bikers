@@ -19,7 +19,10 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
 
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  // La clave pública llega en la petición: sirve con claves "publishable" y con las "anon" antiguas.
+  const apikey = req.headers.get('apikey') ?? Deno.env.get('SUPABASE_ANON_KEY');
+  if (!apikey) return json({ error: 'No autorizado' }, 401);
+  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, apikey, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
   });
   const token = (req.headers.get('Authorization') ?? '').replace('Bearer ', '');
