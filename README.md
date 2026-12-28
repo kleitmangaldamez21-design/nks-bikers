@@ -8,11 +8,11 @@ App web para motociclistas (React Native + Expo para web). El mismo código pued
 
 **Programado** (compila y empaqueta; falta probarlo en un teléfono real con un proyecto Supabase):
 versión web probada en navegador con un backend simulado; registro e inicio de sesión, perfil, checklist persistente con copia local, planificación y guardado
-de rutas, grabación GPS, historial y detalle de recorridos.
+de rutas, grabación GPS, historial y detalle de recorridos, recuperar contraseña (web) y eliminar cuenta.
 
 **Límite de la web:** el GPS solo se graba con la página abierta y la pantalla encendida.
 
-**Pendiente:** uso sin conexión desde cero (la página necesita red para cargar), recuperar contraseña, eliminar cuenta (exigido por las tiendas), política de privacidad,
+**Pendiente:** uso sin conexión desde cero (la página necesita red para cargar), correo de contacto y revisión legal de la política de privacidad,
 búsqueda de direcciones, navegación giro a giro, pausa de recorrido, seguir una ruta mientras se graba.
 
 **Fase 3 (no iniciada):** comunidad, grupos, rodadas, ubicación compartida, calificaciones,
@@ -70,7 +70,7 @@ Cada usuario solo accede a sus filas.
 Requisitos: Node 22, cuenta en supabase.com, clave gratuita en openrouteservice.org y cuenta en expo.dev.
 
 1. `npm install`
-2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql`.
+2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql`.
 3. Publica la función de rutas:
    ```
    npx supabase login
@@ -122,7 +122,7 @@ Probar 5 y 6 en Chrome (Android) y Safari (iPhone).
 
 ## Antes de publicar
 
-- Publicar una política de privacidad (la app guarda ubicaciones).
+- Completar `public/privacidad.html` (correo de contacto) y revisarla con un abogado.
 - Revisar los límites y condiciones de Supabase, OpenRouteService y OpenFreeMap para uso comercial.
 - La ruta usa el perfil de automóvil; no considera restricciones propias de motos.
 - Ejecutar `npm audit`.

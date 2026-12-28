@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Image, ScrollView } from 'react-native';
-import { Button, Field, Notice, s } from '../components/ui';
+import { Image, Platform, ScrollView } from 'react-native';
+import { Button, Field, Notice, errorText, s } from '../components/ui';
+import { confirm } from '../lib/confirm';
+import { openPrivacy } from '../lib/links';
 import { supabase } from '../lib/supabase';
 import { useUserId } from '../navigation/session';
+import { deleteAccount } from '../services/account';
 import { getActiveRide } from '../services/tracking';
 
 export default function ProfileScreen() {
@@ -33,6 +36,16 @@ export default function ProfileScreen() {
     await supabase.auth.signOut();
   }
 
+  const remove = () => confirm(
+    'Eliminar mi cuenta',
+    'Se borrarán tu perfil, checklist, rutas y recorridos. No se puede deshacer.',
+    'Eliminar',
+    async () => {
+      if (await getActiveRide()) return setError('Finaliza el recorrido en curso primero.');
+      deleteAccount(userId).catch((e) => setError(errorText(e)));
+    },
+  );
+
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       <Image source={require('../../assets/logo.png')} style={{ width: 120, height: 120, alignSelf: 'center' }} accessibilityLabel="Logo de Nk's Bikers" />
@@ -42,6 +55,8 @@ export default function ProfileScreen() {
       <Notice text={info} tone="success" />
       <Button title="Guardar" onPress={save} disabled={!loaded} />
       <Button title="Cerrar sesión" variant="ghost" onPress={signOut} />
+      {Platform.OS === 'web' && <Button title="Política de privacidad" variant="ghost" onPress={openPrivacy} />}
+      <Button title="Eliminar mi cuenta" variant="danger" onPress={remove} />
     </ScrollView>
   );
 }

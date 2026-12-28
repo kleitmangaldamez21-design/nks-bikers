@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Field, Notice, s } from '../components/ui';
+import { openPrivacy, webUrl } from '../lib/links';
 import { supabase } from '../lib/supabase';
 
 export default function AuthScreen() {
@@ -23,7 +24,7 @@ export default function AuthScreen() {
     const { data, error: err } = register
       ? await supabase.auth.signUp({ ...credentials, options: {
           data: { display_name: name.trim() },
-          emailRedirectTo: Platform.OS === 'web' ? window.location.href.split(/[?#]/)[0] : undefined,
+          emailRedirectTo: webUrl(),
         } })
       : await supabase.auth.signInWithPassword(credentials);
     setBusy(false);
@@ -32,6 +33,14 @@ export default function AuthScreen() {
       setInfo('Te enviamos un correo. Confírmalo y luego inicia sesión.');
       setRegister(false);
     }
+  }
+
+  async function recover() {
+    setError(''); setInfo('');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Escribe tu correo y vuelve a tocar la opción.');
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: webUrl() });
+    if (err) setError('No se pudo enviar el correo. Espera un momento e intenta de nuevo.');
+    else setInfo('Si el correo tiene una cuenta, recibirás un enlace para cambiar la contraseña.');
   }
 
   return (
@@ -47,6 +56,8 @@ export default function AuthScreen() {
           <Notice text={info} tone="success" />
           <Button title={register ? 'Crear cuenta' : 'Entrar'} onPress={submit} loading={busy} />
           <Button variant="ghost" title={register ? 'Ya tengo cuenta' : 'Crear cuenta nueva'} onPress={() => { setRegister(!register); setError(''); }} />
+          {!register && Platform.OS === 'web' && <Button variant="ghost" title="Olvidé mi contraseña" onPress={recover} />}
+          {Platform.OS === 'web' && <Text style={[s.muted, { textAlign: 'center' }]} onPress={openPrivacy}>Política de privacidad</Text>}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

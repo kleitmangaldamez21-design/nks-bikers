@@ -5,10 +5,11 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { s } from '../components/ui';
-import { isConfigured, supabase } from '../lib/supabase';
+import { isConfigured, openedFromRecovery, supabase } from '../lib/supabase';
 import AuthScreen from '../screens/AuthScreen';
 import ChecklistScreen from '../screens/ChecklistScreen';
 import HistoryScreen from '../screens/HistoryScreen';
+import NewPasswordScreen from '../screens/NewPasswordScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import RideDetailScreen from '../screens/RideDetailScreen';
 import RideScreen from '../screens/RideScreen';
@@ -40,6 +41,8 @@ function Tabs() {
 export default function RootNavigator() {
   const [userId, setUserId] = useState<string | null>();
 
+  const [recovering, setRecovering] = useState(openedFromRecovery);
+
   // Sin señal el token puede no renovarse: se conserva la sesión hasta un cierre explícito.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
@@ -64,6 +67,7 @@ export default function RootNavigator() {
   }
   if (userId === undefined) return <View style={[s.screen, { justifyContent: 'center' }]}><ActivityIndicator color={colors.primary} /></View>;
   if (!userId) return <AuthScreen />;
+  if (recovering) return <NewPasswordScreen onDone={() => setRecovering(false)} />;
 
   return (
     <UserIdContext.Provider value={userId}>
