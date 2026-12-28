@@ -12,7 +12,7 @@ de rutas, grabación GPS, historial y detalle de recorridos, recuperar contrase�
 
 **Límite de la web:** el GPS solo se graba con la página abierta y la pantalla encendida.
 
-**Pendiente:** uso sin conexión desde cero (la página necesita red para cargar), correo de contacto y revisión legal de la política de privacidad,
+**Pendiente:** uso sin conexión desde cero (la página necesita red para cargar), revisión legal de la política de privacidad,
 búsqueda de direcciones, navegación giro a giro, pausa de recorrido, seguir una ruta mientras se graba.
 
 **Fase 3 (no iniciada):** comunidad, grupos, rodadas, ubicación compartida, calificaciones,
@@ -122,7 +122,7 @@ Probar 5 y 6 en Chrome (Android) y Safari (iPhone).
 
 ## Antes de publicar
 
-- Completar `public/privacidad.html` (correo de contacto) y revisarla con un abogado.
+- Revisar `public/privacidad.html` con un abogado.
 - Revisar los límites y condiciones de Supabase, OpenRouteService y OpenFreeMap para uso comercial.
 - La ruta usa el perfil de automóvil; no considera restricciones propias de motos.
 - Ejecutar `npm audit`.
