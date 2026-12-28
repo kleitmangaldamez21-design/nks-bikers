@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import BikeMap from '../components/BikeMap';
 import { Button, Notice, errorText, s } from '../components/ui';
+import { confirm } from '../lib/confirm';
 import { formatDuration, formatKm, rideStats, TrackPoint } from '../lib/geo';
 import { useUserId } from '../navigation/session';
 import { finishRide } from '../services/rides';
@@ -42,10 +43,13 @@ export default function RideScreen() {
     setBusy(false);
   }
 
-  const start = () => Alert.alert(
-    'Ubicación en segundo plano',
-    "Nk's Bikers registra tu ubicación mientras grabas, incluso con la pantalla apagada, para guardar tu recorrido. Se detiene al finalizar.",
-    [{ text: 'Cancelar', style: 'cancel' }, { text: 'Continuar', onPress: () => run(async () => setRide(await startRide(userId))) }],
+  const start = () => confirm(
+    'Grabar recorrido',
+    Platform.OS === 'web'
+      ? 'Deja esta página abierta y la pantalla encendida: si bloqueas el teléfono o cambias de app, la grabación se interrumpe.'
+      : "Nk's Bikers registra tu ubicación mientras grabas, incluso con la pantalla apagada. Se detiene al finalizar.",
+    'Continuar',
+    () => run(async () => setRide(await startRide(userId))),
   );
 
   const stop = () => run(async () => {

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import BikeMap from '../components/BikeMap';
 import { Button, Notice, errorText, s } from '../components/ui';
+import { confirm } from '../lib/confirm';
 import { formatDuration, formatKm } from '../lib/geo';
 import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
@@ -21,10 +22,8 @@ export default function RideDetailScreen({ route, navigation }: NativeStackScree
   if (!ride) return <View style={[s.screen, s.content]}>{error ? <Notice text={error} /> : <ActivityIndicator color={colors.primary} />}</View>;
 
   const line = ride.track.map((p): [number, number] => [p[1], p[0]]);
-  const remove = () => Alert.alert('Eliminar recorrido', 'Esta acción no se puede deshacer.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Eliminar', style: 'destructive', onPress: () => deleteRide(userId, ride.id).then(() => navigation.goBack()).catch((e) => setError(errorText(e))) },
-  ]);
+  const remove = () => confirm('Eliminar recorrido', 'Esta acción no se puede deshacer.', 'Eliminar',
+    () => deleteRide(userId, ride.id).then(() => navigation.goBack()).catch((e) => setError(errorText(e))));
 
   return (
     <View style={s.screen}>

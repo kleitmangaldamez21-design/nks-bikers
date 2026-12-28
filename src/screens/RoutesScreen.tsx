@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import BikeMap from '../components/BikeMap';
 import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
+import { confirm } from '../lib/confirm';
 import { formatDuration, formatKm } from '../lib/geo';
 import { calculateRoute, deleteRoute, listRoutes, LngLat, PlannedRoute, saveRoute, SavedRoute } from '../services/routes';
 
@@ -45,7 +46,7 @@ export default function RoutesScreen() {
         <BikeMap line={route?.coordinates} markers={points} onLongPress={addPoint} />
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <Text style={s.muted}>Mantén presionado el mapa para marcar inicio, paradas y destino. Puntos: {points.length}</Text>
+        <Text style={s.muted}>{Platform.OS === 'web' ? 'Toca' : 'Mantén presionado'} el mapa para marcar inicio, paradas y destino. Puntos: {points.length}</Text>
         <Notice text={error} />
         <Button variant="ghost" title="Agregar mi ubicación como inicio" onPress={useMyLocation} disabled={busy} />
         <Button title="Calcular ruta" loading={busy} disabled={points.length < 2}
@@ -69,10 +70,7 @@ export default function RoutesScreen() {
               <Text style={s.text}>{r.name}</Text>
               <Text style={s.muted}>{formatKm(r.distance_m)} · {formatDuration(r.duration_s)} · toca para ver</Text>
             </Pressable>
-            <Button variant="danger" title="Eliminar" onPress={() => Alert.alert('Eliminar ruta', r.name, [
-              { text: 'Cancelar', style: 'cancel' },
-              { text: 'Eliminar', style: 'destructive', onPress: () => run(async () => { await deleteRoute(r.id); refresh(); }) },
-            ])} />
+            <Button variant="danger" title="Eliminar" onPress={() => confirm('Eliminar ruta', r.name, 'Eliminar', () => run(async () => { await deleteRoute(r.id); refresh(); }))} />
           </Card>
         ))}
       </ScrollView>

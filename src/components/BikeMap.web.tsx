@@ -1,0 +1,68 @@
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { useEffect, useRef, useState } from 'react';
+import { bounds } from '../lib/geo';
+import type { LngLat } from '../services/routes';
+import { colors } from '../theme';
+
+const STYLE_URL = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty';
+const SAN_SALVADOR: LngLat = [-89.2182, 13.6929];
+
+export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress }: {
+  line?: LngLat[]; markers?: LngLat[]; follow?: boolean; showUser?: boolean;
+  onLongPress?: (point: LngLat) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const press = useRef(onLongPress);
+  press.current = onLongPress;
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let instance: maplibregl.Map;
+    try {
+      instance = new maplibregl.Map({ container: box.current!, style: STYLE_URL, center: SAN_SALVADOR, zoom: 11 });
+    } catch {
+      setFailed(true); // navegador sin WebGL
+      return;
+    }
+    map.current = instance;
+    instance.on('load', () => setReady(true));
+    instance.on('click', (e) => press.current?.([e.lngLat.lng, e.lngLat.lat]));
+    const observer = new ResizeObserver(() => instance.resize());
+    observer.observe(box.current!);
+    return () => { observer.disconnect(); instance.remove(); map.current = null; };
+  }, []);
+
+  const lineKey = `${line.length}:${line[line.length - 1]}`;
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    const data = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: line } };
+    const source = m.getSource('line') as maplibregl.GeoJSONSource | undefined;
+    if (source) source.setData(data);
+    else {
+      m.addSource('line', { type: 'geojson', data });
+      m.addLayer({ id: 'line', type: 'line', source: 'line', paint: { 'line-color': colors.primary, 'line-width': 5 } });
+    }
+    if (follow && line.length) m.easeTo({ center: line[line.length - 1], zoom: 15 });
+    else if (line.length > 1) m.fitBounds(bounds(line), { padding: 40 });
+  }, [ready, follow, lineKey]);
+
+  const points = showUser && line.length ? [...markers, line[line.length - 1]] : markers;
+  const pointsKey = JSON.stringify(points);
+  useEffect(() => {
+    if (!map.current) return;
+    const created = points.map((p) => new maplibregl.Marker({ color: colors.primary }).setLngLat(p).addTo(map.current!));
+    return () => created.forEach((c) => c.remove());
+  }, [ready, pointsKey]);
+
+  if (failed) return <p style={{ color: colors.muted, padding: 16 }}>Tu navegador no puede mostrar el mapa.</p>;
+  // Contenedor relativo + hijo absoluto: el mapa necesita un tamaño definido.
+  return (
+    <div style={{ position: 'relative', flex: 1, minHeight: 0, alignSelf: 'stretch' }}>
+      <div style={{ position: 'absolute', inset: 0 }}><div ref={box} style={{ width: '100%', height: '100%' }} /></div>
+    </div>
+  );
+}

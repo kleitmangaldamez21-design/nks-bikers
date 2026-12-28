@@ -2,15 +2,17 @@
 
 <img src="assets/logo.png" width="180" alt="Logo de Nk's Bikers">
 
-App móvil para motociclistas (React Native + Expo).
+App web para motociclistas (React Native + Expo para web). El mismo código puede generar la app Android.
 
 ## Estado
 
 **Programado** (compila y empaqueta; falta probarlo en un teléfono real con un proyecto Supabase):
-registro e inicio de sesión, perfil, checklist persistente con copia local, planificación y guardado
-de rutas, grabación GPS en segundo plano, historial y detalle de recorridos.
+versión web probada en navegador con un backend simulado; registro e inicio de sesión, perfil, checklist persistente con copia local, planificación y guardado
+de rutas, grabación GPS, historial y detalle de recorridos.
 
-**Pendiente:** recuperar contraseña, eliminar cuenta (exigido por las tiendas), política de privacidad,
+**Límite de la web:** el GPS solo se graba con la página abierta y la pantalla encendida.
+
+**Pendiente:** uso sin conexión desde cero (la página necesita red para cargar), recuperar contraseña, eliminar cuenta (exigido por las tiendas), política de privacidad,
 búsqueda de direcciones, navegación giro a giro, pausa de recorrido, seguir una ruta mientras se graba.
 
 **Fase 3 (no iniciada):** comunidad, grupos, rodadas, ubicación compartida, calificaciones,
@@ -33,6 +35,7 @@ App React Native (Expo, TypeScript)
 
 ```
 App.tsx              arranque
+public/              página, manifiesto e icono web
 src/components       botones, campos, tarjetas, mapa
 src/screens          pantallas
 src/navigation       sesión, pestañas y pila
@@ -77,19 +80,25 @@ Requisitos: Node 22, cuenta en supabase.com, clave gratuita en openrouteservice.
    ```
 4. `cp .env.example .env` y completa la URL y la clave `anon` (Project Settings > API).
 
-## Generar el APK (Android)
+## Probar en tu computadora
 
-No funciona en Expo Go: usa mapas nativos y GPS en segundo plano.
+`npm run web`
 
-```
-npx eas-cli@latest login
-npx eas-cli@latest init
-npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_SUPABASE_URL --value TU_URL --visibility plaintext
-npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value TU_CLAVE_ANON --visibility plaintext
-npx eas-cli@latest build -p android --profile preview --environment preview
-```
+## Publicar en GitHub Pages
 
-Para iPhone se necesita una cuenta de Apple Developer.
+En una cuenta gratuita de GitHub, Pages requiere que el repositorio sea público.
+
+1. Sube el código a la rama `main`.
+2. **Settings > Pages > Source:** GitHub Actions.
+3. **Settings > Secrets and variables > Actions > Variables:** crea `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+4. En **Actions**, ejecuta "Publicar web". La dirección será `https://TU_USUARIO.github.io/nks-bikers/`.
+5. En Supabase, **Authentication > URL Configuration**, pon esa dirección en *Site URL* y en *Redirect URLs*.
+
+En el teléfono: abre la dirección y usa "Agregar a pantalla de inicio".
+
+## Android (opcional, graba con la pantalla apagada)
+
+`npx eas-cli@latest build -p android --profile preview` (define antes las dos variables en Expo).
 
 ## Pruebas
 
@@ -103,17 +112,17 @@ Manuales, en un teléfono:
 | 2 | Marcar checklist, cerrar y abrir la app | Se conserva |
 | 3 | Marcar en modo avión y volver a conectar | Se sincroniza |
 | 4 | Marcar 3 puntos y calcular ruta | Línea, distancia y tiempo |
-| 5 | Grabar 10 min con la pantalla apagada | Trazado continuo |
-| 6 | Cerrar la app durante la grabación y abrirla | El recorrido sigue |
+| 5 | Grabar 10 min con la pantalla encendida | Trazado continuo |
+| 6 | Recargar la página durante la grabación | El recorrido continúa |
 | 7 | Finalizar sin conexión y reconectar | Aparece pendiente y luego se sube |
 | 8 | Negar el permiso de ubicación | Mensaje claro, sin cierre |
 | 9 | Entrar con otra cuenta | No ve datos de la primera |
 
-Probar 5 y 6 en varias marcas: algunas detienen apps en segundo plano para ahorrar batería.
+Probar 5 y 6 en Chrome (Android) y Safari (iPhone).
 
 ## Antes de publicar
 
-- Google Play exige justificar la ubicación en segundo plano y publicar una política de privacidad.
+- Publicar una política de privacidad (la app guarda ubicaciones).
 - Revisar los límites y condiciones de Supabase, OpenRouteService y OpenFreeMap para uso comercial.
 - La ruta usa el perfil de automóvil; no considera restricciones propias de motos.
 - Ejecutar `npm audit`.

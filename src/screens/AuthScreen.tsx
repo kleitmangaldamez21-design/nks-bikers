@@ -21,7 +21,10 @@ export default function AuthScreen() {
     setBusy(true);
     const credentials = { email: email.trim(), password };
     const { data, error: err } = register
-      ? await supabase.auth.signUp({ ...credentials, options: { data: { display_name: name.trim() } } })
+      ? await supabase.auth.signUp({ ...credentials, options: {
+          data: { display_name: name.trim() },
+          emailRedirectTo: Platform.OS === 'web' ? window.location.href.split(/[?#]/)[0] : undefined,
+        } })
       : await supabase.auth.signInWithPassword(credentials);
     setBusy(false);
     if (err) return setError(register ? 'No se pudo crear la cuenta. Intenta de nuevo.' : 'No se pudo iniciar sesión. Revisa tus datos y tu conexión.');
