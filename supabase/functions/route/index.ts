@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
   if (!key) return json({ error: 'Servicio de rutas sin configurar' }, 503);
 
   // ORS no tiene perfil de motocicleta: se usa el de automóvil.
-  const res = await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', {
+  const res = await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson', {
     method: 'POST',
     headers: { Authorization: key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ coordinates: points }),
