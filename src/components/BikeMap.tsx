@@ -1,17 +1,17 @@
 import { Camera, GeoJSONSource, Layer, Map, Marker, UserLocation } from '@maplibre/maplibre-react-native';
 import { StyleSheet, View } from 'react-native';
 import { bounds } from '../lib/geo';
-import { Poi, POI_COLOR } from '../lib/poi';
+import { MapPin, POI_COLOR } from '../lib/poi';
 import { LngLat } from '../services/routes';
 import { colors } from '../theme';
 
 const STYLE_URL = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty';
 const SAN_SALVADOR: LngLat = [-89.2182, 13.6929];
 
-export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center }: {
+export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center, fitGuide = true }: {
   line?: LngLat[]; markers?: LngLat[]; follow?: boolean; showUser?: boolean;
   onLongPress?: (point: LngLat) => void;
-  guide?: LngLat[]; pois?: Poi[]; center?: LngLat;
+  guide?: LngLat[]; pois?: MapPin[]; center?: LngLat; fitGuide?: boolean;
 }) {
   const fit = !follow && line.length > 1;
   return (
@@ -32,7 +32,7 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
       )}
       {pois.map((p) => (
         <Marker key={p.id} lngLat={p.lngLat}>
-          <View style={[st.dot, { backgroundColor: POI_COLOR[p.kind] }]} />
+          <View style={[st.dot, { backgroundColor: p.color ?? POI_COLOR[p.kind!] }]} />
         </Marker>
       ))}
       {line.length > 1 && (

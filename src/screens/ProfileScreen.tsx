@@ -8,6 +8,7 @@ import { confirm } from '../lib/confirm';
 import { openPrivacy } from '../lib/links';
 import { supabase } from '../lib/supabase';
 import { useUserId } from '../navigation/session';
+import { setSharing } from '../services/live';
 import { deleteAccount } from '../services/account';
 import { getActiveRide } from '../services/tracking';
 
@@ -37,6 +38,7 @@ export default function ProfileScreen() {
 
   async function signOut() {
     if (await getActiveRide()) return setError('Finaliza el recorrido en curso antes de cerrar sesión.');
+    await setSharing(userId, false).catch(() => {});
     await supabase.auth.signOut();
   }
 

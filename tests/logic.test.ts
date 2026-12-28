@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { defaultChecklist, mergeChecklist } from '../src/lib/checklist';
 import { kmLeft, serviceTone } from '../src/lib/garage';
 import { parsePois, poiQuery, sample } from '../src/lib/poi';
-import { alongLine, bounds, cleanTrack, formatDuration, haversine, rideStats, TrackPoint } from '../src/lib/geo';
+import { ago, alongLine, bounds, cleanTrack, formatDuration, haversine, rideStats, TrackPoint } from '../src/lib/geo';
 import { uuid } from '../src/lib/id';
 
 // 0.001° de latitud ≈ 111 m
@@ -67,4 +67,11 @@ test('mantenimiento: kilómetros restantes', () => {
   const s = { id: '1', kind: 'Aceite', done_km: 1000, every_km: 3000 };
   assert.equal(kmLeft(s, 3800), 200);
   assert.equal(serviceTone(kmLeft(s, 4100)), 'danger');
+});
+
+test('antigüedad de una ubicación', () => {
+  const now = Date.parse('2026-01-01T12:00:00Z');
+  assert.equal(ago('2026-01-01T11:59:30Z', now), 'ahora');
+  assert.equal(ago('2026-01-01T11:55:00Z', now), 'hace 5 min');
+  assert.equal(ago('2026-01-01T09:00:00Z', now), 'hace 3 h');
 });

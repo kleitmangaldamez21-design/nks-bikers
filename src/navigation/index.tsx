@@ -10,6 +10,7 @@ import AuthScreen from '../screens/AuthScreen';
 import ChecklistScreen from '../screens/ChecklistScreen';
 import GarageScreen from '../screens/GarageScreen';
 import HistoryScreen from '../screens/HistoryScreen';
+import LiveScreen from '../screens/LiveScreen';
 import NewPasswordScreen from '../screens/NewPasswordScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import RideDetailScreen from '../screens/RideDetailScreen';
@@ -31,6 +32,7 @@ function Tabs() {
   return (
     <Tab.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary }}>
       <Tab.Screen name="Rodar" component={RideScreen} options={{ tabBarIcon: icon('◉') }} />
+      <Tab.Screen name="En vivo" component={LiveScreen} options={{ tabBarIcon: icon('◎') }} />
       <Tab.Screen name="Rutas" component={RoutesScreen} options={{ tabBarIcon: icon('⌖') }} />
       <Tab.Screen name="Checklist" component={ChecklistScreen} options={{ tabBarIcon: icon('☑') }} />
       <Tab.Screen name="Historial" component={HistoryScreen} options={{ tabBarIcon: icon('≡') }} />

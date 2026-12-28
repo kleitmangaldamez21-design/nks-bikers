@@ -59,6 +59,20 @@ export default function RoutesScreen() {
     setNotice(found.length ? '' : `No hay ${POI_LABEL[kind].toLowerCase()} registradas en esa zona.`);
   });
 
+  // Destino desde la búsqueda: parte de tu ubicación (o del primer punto) y calcula la ruta.
+  const goTo = (dest: LngLat) => run(async () => {
+    let from = points.length > 1 ? points.slice(0, -1) : points;
+    if (!from.length) {
+      const { granted } = await Location.requestForegroundPermissionsAsync();
+      if (!granted) throw new Error('Permite la ubicación o marca el punto de partida en el mapa.');
+      const { coords } = await Location.getCurrentPositionAsync({});
+      from = [[coords.longitude, coords.latitude]];
+    }
+    const next = [...from.slice(0, 24), dest];
+    setPoints(next); setPlaces([]); setQuery(''); setPois([]); setRoute(null);
+    setRoute(await calculateRoute(next));
+  });
+
   // La parada se inserta antes del destino.
   const addStop = (p: LngLat) => {
     if (points.length >= 25) return setError('Máximo 25 puntos.');
@@ -82,12 +96,14 @@ export default function RoutesScreen() {
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Text style={s.muted}>{Platform.OS === 'web' ? 'Toca' : 'Mantén presionado'} el mapa para marcar inicio, paradas y destino. Puntos: {points.length}</Text>
-        <Field label="Buscar lugar o dirección" value={query} onChangeText={setQuery} onSubmitEditing={() => query.trim() && search()} returnKeyType="search" maxLength={120} />
+        <Field label="¿A dónde vas? Busca un lugar o dirección" value={query} onChangeText={setQuery} onSubmitEditing={() => query.trim() && search()} returnKeyType="search" maxLength={120} />
         <Button variant="ghost" title="Buscar" onPress={search} disabled={busy || !query.trim()} />
         {places.map((p) => (
-          <Pressable key={p.id} accessibilityRole="button" onPress={() => { addPoint(p.lngLat); setCenter(p.lngLat); setPlaces([]); setQuery(''); }}>
-            <Card><Text style={s.text}>{p.label}</Text></Card>
-          </Pressable>
+          <Card key={p.id}>
+            <Text style={s.text}>{p.label}</Text>
+            <Button title="Ir aquí" onPress={() => goTo(p.lngLat)} disabled={busy} />
+            <Button variant="ghost" title="Agregar como punto" onPress={() => { addPoint(p.lngLat); setCenter(p.lngLat); setPlaces([]); setQuery(''); }} />
+          </Card>
         ))}
         <Text style={s.muted}>{route ? 'Lugares a lo largo de la ruta' : 'Lugares cerca del último punto o de ti'}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

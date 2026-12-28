@@ -92,3 +92,10 @@ export function alongLine(point: [number, number], line: [number, number][]): { 
   }
   return { off_m: off, left_m: left };
 }
+
+/** "ahora", "hace 5 min", "hace 2 h" */
+export function ago(iso: string, now = Date.now()): string {
+  const min = Math.floor((now - Date.parse(iso)) / 60000);
+  if (min < 1) return 'ahora';
+  return min < 60 ? `hace ${min} min` : `hace ${Math.floor(min / 60)} h`;
+}

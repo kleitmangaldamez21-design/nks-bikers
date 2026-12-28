@@ -7,6 +7,7 @@ import { Button, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
 import { alongLine, formatDuration, formatKm, rideStats, TrackPoint } from '../lib/geo';
 import { useUserId } from '../navigation/session';
+import { publishLive, stopPublishing } from '../services/live';
 import { finishRide } from '../services/rides';
 import { listRoutes, SavedRoute } from '../services/routes';
 import { ActiveRide, getActivePoints, getActiveRide, resumeTracking, startRide } from '../services/tracking';
@@ -47,12 +48,15 @@ export default function RideScreen() {
     if (!ride) return setPoints([]);
     const refresh = async () => {
       const current = await getActiveRide();
-      if (current) setPoints(await getActivePoints(current));
+      if (!current) return;
+      const next = await getActivePoints(current);
+      setPoints(next);
+      publishLive(userId, next).catch(() => {}); // sin señal se reintenta en el siguiente envío
     };
     refresh();
     const timer = setInterval(refresh, 3000);
     return () => clearInterval(timer);
-  }, [ride]);
+  }, [ride, userId]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true); setError(''); setInfo('');
@@ -73,6 +77,7 @@ export default function RideScreen() {
     const active = await getActiveRide();
     if (!active) return setRide(null);
     const saved = await finishRide(active);
+    stopPublishing(userId).then(undefined, () => {});
     setRide(null);
     setInfo(saved ? `Recorrido guardado: ${formatKm(saved.distance_m)}.` : 'No se detectó movimiento; no se guardó.');
   });
