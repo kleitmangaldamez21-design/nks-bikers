@@ -1,15 +1,19 @@
 import { ComponentProps, useEffect, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNavigationContainerRef, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { s } from '../components/ui';
 import { isConfigured, openedFromRecovery, supabase } from '../lib/supabase';
 import { isDark } from '../lib/themeMode';
+import { takePendingEvent } from '../lib/pendingEvent';
 import AuthScreen from '../screens/AuthScreen';
 import ChecklistScreen from '../screens/ChecklistScreen';
+import EventScreen from '../screens/EventScreen';
+import EventsScreen from '../screens/EventsScreen';
+import NewEventScreen from '../screens/NewEventScreen';
 import GarageScreen from '../screens/GarageScreen';
 import HistoryScreen from '../screens/HistoryScreen';
 import LiveScreen from '../screens/LiveScreen';
@@ -21,7 +25,12 @@ import RoutesScreen from '../screens/RoutesScreen';
 import { colors } from '../theme';
 import { UserIdContext } from './session';
 
-export type RootStack = { Inicio: undefined; Recorrido: { id: string }; 'Mi garaje': undefined };
+export type RootStack = {
+  Inicio: { screen: string } | undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
+  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string };
+};
+
+const navigation = createNavigationContainerRef<RootStack>();
 
 const LAST_USER = 'auth:last-user';
 const Stack = createNativeStackNavigator<RootStack>();
@@ -33,7 +42,13 @@ const icon = (name: ComponentProps<typeof Feather>['name']) =>
 
 function Tabs() {
   return (
-    <Tab.Navigator screenOptions={{
+    <Tab.Navigator screenOptions={({ navigation: tabs }) => ({
+      headerRight: () => (
+        <Pressable accessibilityRole="button" accessibilityLabel="Perfil" hitSlop={8} style={{ paddingHorizontal: 20 }}
+          onPress={() => tabs.navigate('Perfil')}>
+          <Feather name="user" color={colors.text} size={22} />
+        </Pressable>
+      ),
       tabBarActiveTintColor: colors.primary,
       tabBarInactiveTintColor: colors.muted,
       tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, height: 64, paddingTop: 6 },
@@ -41,13 +56,13 @@ function Tabs() {
       headerStyle: { backgroundColor: colors.bg },
       headerShadowVisible: false,
       headerTitleStyle: { fontSize: 18, fontWeight: '700' },
-    }}>
+    })}>
       <Tab.Screen name="Rodar" component={RideScreen} options={{ tabBarIcon: icon('navigation') }} />
       <Tab.Screen name="En vivo" component={LiveScreen} options={{ tabBarIcon: icon('radio') }} />
+      <Tab.Screen name="Salidas" component={EventsScreen} options={{ tabBarIcon: icon('calendar') }} />
       <Tab.Screen name="Rutas" component={RoutesScreen} options={{ tabBarIcon: icon('map') }} />
       <Tab.Screen name="Checklist" component={ChecklistScreen} options={{ tabBarIcon: icon('check-square') }} />
       <Tab.Screen name="Historial" component={HistoryScreen} options={{ tabBarIcon: icon('clock') }} />
-      <Tab.Screen name="Perfil" component={ProfileScreen} options={{ tabBarIcon: icon('user') }} />
     </Tab.Navigator>
   );
 }
@@ -85,10 +100,16 @@ export default function RootNavigator() {
 
   return (
     <UserIdContext.Provider value={userId}>
-      <NavigationContainer theme={theme}>
+      <NavigationContainer ref={navigation} theme={theme} onReady={() => {
+        const id = takePendingEvent(); // se abrió desde un enlace de invitación
+        if (id) navigation.navigate('Salida', { id });
+      }}>
         <Stack.Navigator screenOptions={{ headerShadowVisible: false, headerStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="Inicio" component={Tabs} options={{ headerShown: false }} />
+          <Stack.Screen name="Perfil" component={ProfileScreen} />
           <Stack.Screen name="Mi garaje" component={GarageScreen} />
+          <Stack.Screen name="Salida" component={EventScreen} />
+          <Stack.Screen name="Nueva salida" component={NewEventScreen} />
           <Stack.Screen name="Recorrido" component={RideDetailScreen} />
         </Stack.Navigator>
       </NavigationContainer>

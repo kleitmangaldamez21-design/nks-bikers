@@ -32,7 +32,10 @@ export function cleanTrack(points: TrackPoint[]): TrackPoint[] {
   return out;
 }
 
-export function rideStats(points: TrackPoint[]): RideStats {
+/** Pausas del recorrido: [inicio, fin] en epoch ms. */
+export type Pause = [number, number];
+
+export function rideStats(points: TrackPoint[], pauses: Pause[] = []): RideStats {
   const track = cleanTrack(points);
   let distance = 0;
   let moving = 0;
@@ -40,6 +43,7 @@ export function rideStats(points: TrackPoint[]): RideStats {
   for (let i = 1; i < track.length; i++) {
     const prev = track[i - 1];
     const p = track[i];
+    if (pauses.some(([from]) => from >= prev[2] && from < p[2])) continue; // el tramo en pausa no cuenta
     const d = haversine(prev, p);
     const dt = (p[2] - prev[2]) / 1000;
     if (dt <= MAX_GAP_S && d / dt >= MOVING_MPS) {
@@ -98,4 +102,38 @@ export function ago(iso: string, now = Date.now()): string {
   const min = Math.floor((now - Date.parse(iso)) / 60000);
   if (min < 1) return 'ahora';
   return min < 60 ? `hace ${min} min` : `hace ${Math.floor(min / 60)} h`;
+}
+
+const RECENT_MS = 5 * 60 * 1000;
+
+/**
+ * Segundos que faltan según la velocidad de los últimos 5 minutos en movimiento.
+ * Con menos de un minuto de datos usa la velocidad estimada al planear la ruta.
+ */
+export function etaSeconds(points: TrackPoint[], leftM: number, plannedMps: number, pauses: Pause[] = []) {
+  const last = points[points.length - 1];
+  const recent = last ? rideStats(points.filter((p) => p[2] >= last[2] - RECENT_MS), pauses) : null;
+  const live = !!recent && recent.moving_s >= 60;
+  const mps = live ? recent.distance_m / recent.moving_s : plannedMps;
+  return { seconds: mps > 0 ? leftM / mps : 0, live };
+}
+
+/** Reduce una línea [lon, lat] sin desviarse de su forma (Douglas-Peucker). */
+export function simplify(line: [number, number][], max: number): [number, number][] {
+  if (line.length <= max) return line;
+  for (let tolerance = 5; ; tolerance *= 2) {
+    const keep = new Set([0, line.length - 1]);
+    const stack: [number, number][] = [[0, line.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop()!;
+      let far = 0;
+      let index = -1;
+      for (let i = a + 1; i < b; i++) {
+        const d = alongLine(line[i], [line[a], line[b]]).off_m;
+        if (d > far) { far = d; index = i; }
+      }
+      if (far > tolerance) { keep.add(index); stack.push([a, index], [index, b]); }
+    }
+    if (keep.size <= max) return [...keep].sort((x, y) => x - y).map((i) => line[i]);
+  }
 }

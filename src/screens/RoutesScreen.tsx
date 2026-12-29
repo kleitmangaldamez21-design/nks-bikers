@@ -22,6 +22,7 @@ export default function RoutesScreen() {
   const [center, setCenter] = useState<LngLat>();
   const [pois, setPois] = useState<Poi[]>([]);
   const [notice, setNotice] = useState('');
+  const [marking, setMarking] = useState(false); // apagado: tocar el mapa no deja puntos
 
   const refresh = useCallback(() => {
     listRoutes().then(setSaved).catch((e) => setError(errorText(e)));
@@ -38,6 +39,16 @@ export default function RoutesScreen() {
     if (points.length >= 25) return setError('Máximo 25 puntos.');
     setPoints([...points, p]); setRoute(null); setPois([]);
   };
+
+  const undo = () => { setPoints(points.slice(0, -1)); setRoute(null); setPois([]); setError(''); };
+  const clear = () => {
+    setPoints([]); setRoute(null); setPois([]); setPlaces([]);
+    setMarking(false); setError(''); setNotice('');
+  };
+  const calculate = (next: LngLat[]) => run(async () => {
+    setRoute(await calculateRoute(next));
+    setMarking(false);
+  });
 
   const search = () => run(async () => {
     const found = await searchPlaces(query.trim(), points[points.length - 1] ?? [-89.2182, 13.6929]);
@@ -71,6 +82,7 @@ export default function RoutesScreen() {
     const next = [...from.slice(0, 24), dest];
     setPoints(next); setPlaces([]); setQuery(''); setPois([]); setRoute(null);
     setRoute(await calculateRoute(next));
+    setMarking(false);
   });
 
   // La parada se inserta antes del destino.
@@ -92,10 +104,20 @@ export default function RoutesScreen() {
   return (
     <View style={s.screen}>
       <View style={{ height: '45%' }}>
-        <BikeMap line={route?.coordinates} markers={points} onLongPress={addPoint} pois={pois} center={center} />
+        <BikeMap line={route?.coordinates} markers={points} onLongPress={marking ? addPoint : undefined} pois={pois} center={center} />
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <Text style={s.muted}>{Platform.OS === 'web' ? 'Toca' : 'Mantén presionado'} el mapa para marcar inicio, paradas y destino. Puntos: {points.length}</Text>
+        <Button variant={marking ? 'primary' : 'ghost'} title={marking ? 'Terminar de marcar' : 'Marcar puntos en el mapa'}
+          onPress={() => setMarking(!marking)} />
+        {marking && <Text style={s.muted}>{Platform.OS === 'web' ? 'Toca' : 'Mantén presionado'} el mapa para marcar inicio, paradas y destino. Puntos: {points.length}</Text>}
+        {(points.length > 0 || pois.length > 0) && (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {points.length > 0 && <View style={{ flex: 1 }}><Button variant="ghost" title="Quitar último punto" onPress={undo} disabled={busy} /></View>}
+            <View style={{ flex: 1 }}><Button variant="ghost" title="Limpiar mapa" onPress={clear} disabled={busy} /></View>
+          </View>
+        )}
+        {route && <Text style={s.title}>{formatKm(route.distance_m)} · {formatDuration(route.duration_s)}</Text>}
+        {!route && points.length > 1 && <Button title="Calcular ruta" loading={busy} onPress={() => calculate(points)} />}
         <Field label="¿A dónde vas? Busca un lugar o dirección" value={query} onChangeText={setQuery} onSubmitEditing={() => query.trim() && search()} returnKeyType="search" maxLength={120} />
         <Button variant="ghost" title="Buscar" onPress={search} disabled={busy || !query.trim()} />
         {places.map((p) => (
@@ -125,12 +147,8 @@ export default function RoutesScreen() {
         ))}
         {pois.length > 0 && <Button variant="ghost" title="Ocultar lugares" onPress={() => setPois([])} />}
         <Button variant="ghost" title="Agregar mi ubicación como inicio" onPress={useMyLocation} disabled={busy} />
-        <Button title="Calcular ruta" loading={busy} disabled={points.length < 2}
-          onPress={() => run(async () => setRoute(await calculateRoute(points)))} />
-        {points.length > 0 && <Button variant="ghost" title="Limpiar" onPress={() => { setPoints([]); setRoute(null); setPois([]); }} />}
         {route && (
           <Card>
-            <Text style={s.title}>{formatKm(route.distance_m)} · {formatDuration(route.duration_s)}</Text>
             <Text style={s.muted}>Estimado con perfil de automóvil.</Text>
             <Field label="Nombre de la ruta" value={name} onChangeText={setName} maxLength={80} />
             <Button title="Guardar ruta" disabled={!name.trim()} loading={busy}
@@ -140,6 +158,7 @@ export default function RoutesScreen() {
         {saved.map((r) => (
           <Card key={r.id}>
             <Pressable accessibilityRole="button" onPress={() => {
+              setMarking(false); setPois([]);
               setPoints([r.geometry[0], r.geometry[r.geometry.length - 1]]);
               setRoute({ coordinates: r.geometry, distance_m: r.distance_m, duration_s: r.duration_s });
             }}>

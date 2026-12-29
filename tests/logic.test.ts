@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { defaultChecklist, mergeChecklist } from '../src/lib/checklist';
 import { kmLeft, serviceTone } from '../src/lib/garage';
 import { parsePois, poiQuery, sample } from '../src/lib/poi';
-import { ago, alongLine, bounds, cleanTrack, formatDuration, haversine, rideStats, TrackPoint } from '../src/lib/geo';
+import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversine, rideStats, simplify, TrackPoint } from '../src/lib/geo';
 import { uuid } from '../src/lib/id';
 
 // 0.001° de latitud ≈ 111 m
@@ -74,4 +74,25 @@ test('antigüedad de una ubicación', () => {
   assert.equal(ago('2026-01-01T11:59:30Z', now), 'ahora');
   assert.equal(ago('2026-01-01T11:55:00Z', now), 'hace 5 min');
   assert.equal(ago('2026-01-01T09:00:00Z', now), 'hace 3 h');
+});
+
+test('la pausa no cuenta distancia ni tiempo', () => {
+  const r = rideStats([p(0, 0), p(1, 10), p(5, 40), p(6, 50)], [[15000, 35000]]);
+  assert.ok(Math.abs(r.distance_m - 222.4) < 2);
+  assert.equal(r.moving_s, 20);
+});
+
+test('tiempo restante: velocidad real o, sin datos suficientes, la planeada', () => {
+  const few = etaSeconds([p(0, 0), p(1, 10)], 1000, 10);
+  assert.deepEqual(few, { seconds: 100, live: false });
+  const riding = etaSeconds(Array.from({ length: 13 }, (_, i) => p(i, i * 10)), 1112, 5);
+  assert.ok(riding.live && Math.abs(riding.seconds - 100) < 2);
+});
+
+test('simplificar una línea conserva extremos y forma', () => {
+  const line = Array.from({ length: 3000 }, (_, i): [number, number] => [-89.2 + i * 0.0001, 13.7 + Math.sin(i / 100) * 0.01]);
+  const out = simplify(line, 500);
+  assert.ok(out.length <= 500);
+  assert.deepEqual([out[0], out[out.length - 1]], [line[0], line[line.length - 1]]);
+  assert.ok(line.every((q, i) => i % 50 || alongLine(q, out).off_m < 50));
 });

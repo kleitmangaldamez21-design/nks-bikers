@@ -26,7 +26,7 @@ export async function syncRides(userId: string): Promise<void> {
 export async function finishRide(active: ActiveRide): Promise<Ride | null> {
   await stopTracking();
   const track = cleanTrack(await getActivePoints(active));
-  const stats = rideStats(track);
+  const stats = rideStats(track, active.pausedAt ? [...(active.pauses ?? []), [active.pausedAt, Date.now()]] : active.pauses);
   if (track.length < 2 || stats.distance_m < 50) {
     await clearActiveRide(active);
     return null;
