@@ -12,6 +12,7 @@ import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
 import { answerEvent, deleteEvent, getEvent, invitation, RideEvent, when } from '../services/events';
 import type { SavedRoute } from '../services/routes';
+import { END_COLOR, START_COLOR } from '../theme';
 
 export default function EventScreen({ route, navigation }: NativeStackScreenProps<RootStack, 'Salida'>) {
   const { id } = route.params;
@@ -46,13 +47,20 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
   return (
     <View style={s.screen}>
       <View style={{ height: '35%' }}>
-        <BikeMap guide={event.route ?? undefined} markers={[[event.meet_lon, event.meet_lat]]}
+        <BikeMap guide={event.route ?? undefined}
+          pois={[
+            { id: 'start', name: `Salida: ${event.meet_name}`, lngLat: [event.meet_lon, event.meet_lat], color: START_COLOR },
+            ...(event.dest_lat != null && event.dest_lon != null
+              ? [{ id: 'end', name: `Llegada: ${event.dest_name}`, lngLat: [event.dest_lon, event.dest_lat] as [number, number], color: END_COLOR }]
+              : []),
+          ]}
           center={event.route ? undefined : [event.meet_lon, event.meet_lat]} />
       </View>
       <ScrollView contentContainerStyle={s.content}>
         <Text style={s.title}>{event.title}</Text>
         <Text style={s.text}>{when(event.starts_at)}</Text>
-        <Text style={s.text}>Encuentro: {event.meet_name}</Text>
+        <Text style={s.text}><Text style={{ color: START_COLOR }}>● </Text>Salida: {event.meet_name}</Text>
+        {!!event.dest_name && <Text style={s.text}><Text style={{ color: END_COLOR }}>● </Text>Llegada: {event.dest_name}</Text>}
         <Text style={s.muted}>Nivel {event.level} · organiza {event.is_owner ? 'tú' : event.owner_name || 'un motociclista'}</Text>
         {!!summary && <Text style={s.muted}>{summary}</Text>}
         {!!event.notes && <Text style={s.text}>{event.notes}</Text>}
@@ -74,7 +82,7 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
           {event.riders.map((name, i) => <Text key={i} style={s.text}>{name || 'Motociclista'}</Text>)}
         </Card>
         <Button title="Compartir por WhatsApp" onPress={() => openExternal(whatsappLink(invitation(event, summary)))} />
-        <Button variant="ghost" title="Cómo llegar al punto de encuentro" onPress={() => openExternal(mapLink(event.meet_lat, event.meet_lon))} />
+        <Button variant="ghost" title="Cómo llegar al punto de salida" onPress={() => openExternal(mapLink(event.meet_lat, event.meet_lon))} />
         {event.route && <Button variant="ghost" title="Seguir esta ruta en Rodar" onPress={follow} disabled={busy} />}
         {event.is_owner && (
           <Button variant="danger" title="Cancelar salida" disabled={busy}

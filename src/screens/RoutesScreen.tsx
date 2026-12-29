@@ -3,26 +3,31 @@ import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import BikeMap from '../components/BikeMap';
+import PlacePicker, { Spot } from '../components/PlacePicker';
 import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
 import { formatDuration, formatKm } from '../lib/geo';
 import { Poi, POI_COLOR, POI_LABEL, PoiKind } from '../lib/poi';
-import { findPois, Place, searchPlaces } from '../services/places';
+import { findPois } from '../services/places';
+import { END_COLOR, START_COLOR } from '../theme';
 import { calculateRoute, deleteRoute, listRoutes, LngLat, PlannedRoute, saveRoute, SavedRoute } from '../services/routes';
 
 export default function RoutesScreen() {
-  const [points, setPoints] = useState<LngLat[]>([]);
+  const [start, setStart] = useState<Spot | null>(null);
+  const [end, setEnd] = useState<Spot | null>(null);
+  const [stops, setStops] = useState<LngLat[]>([]);
   const [route, setRoute] = useState<PlannedRoute | null>(null);
   const [saved, setSaved] = useState<SavedRoute[]>([]);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [query, setQuery] = useState('');
-  const [places, setPlaces] = useState<Place[]>([]);
   const [center, setCenter] = useState<LngLat>();
   const [pois, setPois] = useState<Poi[]>([]);
   const [notice, setNotice] = useState('');
   const [marking, setMarking] = useState(false); // apagado: tocar el mapa no deja puntos
+
+  const count = stops.length + (start ? 1 : 0) + (end ? 1 : 0);
+  const path = start && end ? [start.lngLat, ...stops, end.lngLat] : null;
 
   const refresh = useCallback(() => {
     listRoutes().then(setSaved).catch((e) => setError(errorText(e)));
@@ -35,32 +40,56 @@ export default function RoutesScreen() {
     setBusy(false);
   }
 
-  const addPoint = (p: LngLat) => {
-    if (points.length >= 25) return setError('Máximo 25 puntos.');
-    setPoints([...points, p]); setRoute(null); setPois([]);
-  };
+  const reset = () => { setRoute(null); setPois([]); setError(''); setNotice(''); };
 
-  const undo = () => { setPoints(points.slice(0, -1)); setRoute(null); setPois([]); setError(''); };
-  const clear = () => {
-    setPoints([]); setRoute(null); setPois([]); setPlaces([]);
-    setMarking(false); setError(''); setNotice('');
-  };
-  const calculate = (next: LngLat[]) => run(async () => {
-    setRoute(await calculateRoute(next));
+  const calculate = (points: LngLat[]) => run(async () => {
+    setRoute(await calculateRoute(points));
     setMarking(false);
   });
 
-  const search = () => run(async () => {
-    const found = await searchPlaces(query.trim(), points[points.length - 1] ?? [-89.2182, 13.6929]);
-    setPlaces(found);
-    if (!found.length) setNotice('No se encontraron lugares con ese nombre.');
-  });
+  // Al completar salida y llegada desde el buscador se calcula la ruta de una vez.
+  const chooseStart = (spot: Spot | null) => {
+    setStart(spot); reset();
+    if (!spot) return;
+    setCenter(spot.lngLat);
+    if (end) calculate([spot.lngLat, ...stops, end.lngLat]);
+  };
+
+  const chooseEnd = (spot: Spot | null) => {
+    setEnd(spot); reset();
+    if (!spot) return;
+    setCenter(spot.lngLat);
+    if (start) calculate([start.lngLat, ...stops, spot.lngLat]);
+  };
+
+  // En el mapa: el primer toque es la salida, el segundo la llegada; luego la llegada anterior pasa a parada.
+  const mark = (p: LngLat) => {
+    if (count >= 25) return setError('Máximo 25 puntos.');
+    const spot = { name: 'Punto marcado en el mapa', lngLat: p };
+    reset();
+    if (!start) return setStart(spot);
+    if (end) setStops([...stops, end.lngLat]);
+    setEnd(spot);
+  };
+
+  const undo = () => {
+    reset();
+    if (end && stops.length) {
+      setEnd({ name: 'Punto marcado en el mapa', lngLat: stops[stops.length - 1] });
+      setStops(stops.slice(0, -1));
+    } else if (end) setEnd(null);
+    else if (stops.length) setStops(stops.slice(0, -1));
+    else setStart(null);
+  };
+
+  const clear = () => { setStart(null); setEnd(null); setStops([]); setMarking(false); reset(); };
 
   const nearby = (kind: PoiKind) => run(async () => {
-    let line = route?.coordinates ?? points.slice(-1);
+    const last = end ?? start;
+    let line = route?.coordinates ?? (last ? [last.lngLat] : []);
     if (!line.length) {
       const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) throw new Error('Permite la ubicación o marca un punto en el mapa.');
+      if (!granted) throw new Error('Permite la ubicación o elige un punto de salida.');
       const { coords } = await Location.getCurrentPositionAsync({});
       line = [[coords.longitude, coords.latitude]];
       setCenter(line[0]);
@@ -70,64 +99,40 @@ export default function RoutesScreen() {
     setNotice(found.length ? '' : `No hay ${POI_LABEL[kind].toLowerCase()} registradas en esa zona.`);
   });
 
-  // Destino desde la búsqueda: parte de tu ubicación (o del primer punto) y calcula la ruta.
-  const goTo = (dest: LngLat) => run(async () => {
-    let from = points.length > 1 ? points.slice(0, -1) : points;
-    if (!from.length) {
-      const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) throw new Error('Permite la ubicación o marca el punto de partida en el mapa.');
-      const { coords } = await Location.getCurrentPositionAsync({});
-      from = [[coords.longitude, coords.latitude]];
-    }
-    const next = [...from.slice(0, 24), dest];
-    setPoints(next); setPlaces([]); setQuery(''); setPois([]); setRoute(null);
-    setRoute(await calculateRoute(next));
-    setMarking(false);
-  });
-
-  // La parada se inserta antes del destino.
   const addStop = (p: LngLat) => {
-    if (points.length >= 25) return setError('Máximo 25 puntos.');
-    setPoints(points.length > 1 ? [...points.slice(0, -1), p, points[points.length - 1]] : [...points, p]);
-    setRoute(null);
-    setNotice('Parada agregada. Toca "Calcular ruta".');
+    if (count >= 25) return setError('Máximo 25 puntos.');
+    setStops([...stops, p]);
+    setRoute(null); setError('');
+    setNotice(path ? 'Parada agregada. Toca "Calcular ruta".' : 'Parada agregada. Falta elegir salida y llegada.');
   };
 
-  const useMyLocation = () => run(async () => {
-    const { granted } = await Location.requestForegroundPermissionsAsync();
-    if (!granted) throw new Error('Permite la ubicación para usar tu posición.');
-    const { coords } = await Location.getCurrentPositionAsync({});
-    setPoints([[coords.longitude, coords.latitude], ...points].slice(0, 25) as LngLat[]);
-    setRoute(null);
-  });
+  const pins = [
+    ...pois,
+    ...(start ? [{ id: 'start', name: `Salida: ${start.name}`, lngLat: start.lngLat, color: START_COLOR }] : []),
+    ...(end ? [{ id: 'end', name: `Llegada: ${end.name}`, lngLat: end.lngLat, color: END_COLOR }] : []),
+  ];
 
   return (
     <View style={s.screen}>
       <View style={{ height: '45%' }}>
-        <BikeMap line={route?.coordinates} markers={points} onLongPress={marking ? addPoint : undefined} pois={pois} center={center} />
+        <BikeMap line={route?.coordinates} markers={stops} onLongPress={marking ? mark : undefined} pois={pins} center={center} />
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        <PlacePicker label="Punto de salida" color={START_COLOR} value={start} onChange={chooseStart} near={end?.lngLat} />
+        <PlacePicker label="Punto de llegada" color={END_COLOR} value={end} onChange={chooseEnd} near={start?.lngLat} />
+        {route && <Text style={s.title}>{formatKm(route.distance_m)} · {formatDuration(route.duration_s)}</Text>}
+        {!route && path && <Button title="Calcular ruta" loading={busy} onPress={() => calculate(path)} />}
+        <Notice text={error} />
         <Button variant={marking ? 'primary' : 'ghost'} title={marking ? 'Terminar de marcar' : 'Marcar puntos en el mapa'}
           onPress={() => setMarking(!marking)} />
-        {marking && <Text style={s.muted}>{Platform.OS === 'web' ? 'Toca' : 'Mantén presionado'} el mapa para marcar inicio, paradas y destino. Puntos: {points.length}</Text>}
-        {(points.length > 0 || pois.length > 0) && (
+        {marking && <Text style={s.muted}>{Platform.OS === 'web' ? 'Toca' : 'Mantén presionado'} el mapa: primero la salida y luego la llegada.</Text>}
+        {(count > 0 || pois.length > 0) && (
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            {points.length > 0 && <View style={{ flex: 1 }}><Button variant="ghost" title="Quitar último punto" onPress={undo} disabled={busy} /></View>}
+            {count > 0 && <View style={{ flex: 1 }}><Button variant="ghost" title="Quitar último punto" onPress={undo} disabled={busy} /></View>}
             <View style={{ flex: 1 }}><Button variant="ghost" title="Limpiar mapa" onPress={clear} disabled={busy} /></View>
           </View>
         )}
-        {route && <Text style={s.title}>{formatKm(route.distance_m)} · {formatDuration(route.duration_s)}</Text>}
-        {!route && points.length > 1 && <Button title="Calcular ruta" loading={busy} onPress={() => calculate(points)} />}
-        <Field label="¿A dónde vas? Busca un lugar o dirección" value={query} onChangeText={setQuery} onSubmitEditing={() => query.trim() && search()} returnKeyType="search" maxLength={120} />
-        <Button variant="ghost" title="Buscar" onPress={search} disabled={busy || !query.trim()} />
-        {places.map((p) => (
-          <Card key={p.id}>
-            <Text style={s.text}>{p.label}</Text>
-            <Button title="Ir aquí" onPress={() => goTo(p.lngLat)} disabled={busy} />
-            <Button variant="ghost" title="Agregar como punto" onPress={() => { addPoint(p.lngLat); setCenter(p.lngLat); setPlaces([]); setQuery(''); }} />
-          </Card>
-        ))}
-        <Text style={s.muted}>{route ? 'Lugares a lo largo de la ruta' : 'Lugares cerca del último punto o de ti'}</Text>
+        <Text style={s.muted}>{route ? 'Lugares a lo largo de la ruta' : 'Lugares cerca del punto elegido o de ti'}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {(Object.keys(POI_LABEL) as PoiKind[]).map((k) => (
             <View key={k} style={{ flexGrow: 1 }}>
@@ -135,7 +140,6 @@ export default function RoutesScreen() {
             </View>
           ))}
         </View>
-        <Notice text={error} />
         <Notice text={notice} tone="muted" />
         {pois.slice(0, 15).map((p) => (
           <Card key={p.id}>
@@ -146,7 +150,6 @@ export default function RoutesScreen() {
           </Card>
         ))}
         {pois.length > 0 && <Button variant="ghost" title="Ocultar lugares" onPress={() => setPois([])} />}
-        <Button variant="ghost" title="Agregar mi ubicación como inicio" onPress={useMyLocation} disabled={busy} />
         {route && (
           <Card>
             <Text style={s.muted}>Estimado con perfil de automóvil.</Text>
@@ -159,7 +162,9 @@ export default function RoutesScreen() {
           <Card key={r.id}>
             <Pressable accessibilityRole="button" onPress={() => {
               setMarking(false); setPois([]);
-              setPoints([r.geometry[0], r.geometry[r.geometry.length - 1]]);
+              setStart({ name: `Inicio de ${r.name}`, lngLat: r.geometry[0] });
+              setEnd({ name: `Final de ${r.name}`, lngLat: r.geometry[r.geometry.length - 1] });
+              setStops([]);
               setRoute({ coordinates: r.geometry, distance_m: r.distance_m, duration_s: r.duration_s });
             }}>
               <Text style={s.text}>{r.name}</Text>

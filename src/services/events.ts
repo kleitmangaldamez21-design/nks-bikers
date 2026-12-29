@@ -1,7 +1,7 @@
 import { simplify } from '../lib/geo';
 import { appUrl, mapLink } from '../lib/links';
 import { supabase } from '../lib/supabase';
-import type { LngLat, SavedRoute } from './routes';
+import type { LngLat, PlannedRoute } from './routes';
 
 export const LEVELS = ['Principiante', 'Intermedio', 'Avanzado'] as const;
 export type Level = (typeof LEVELS)[number];
@@ -11,14 +11,15 @@ export type EventSummary = {
   is_owner: boolean; my_going: boolean | null; going_count: number;
 };
 export type RideEvent = EventSummary & {
-  meet_lat: number; meet_lon: number; notes: string; owner_name: string;
+  meet_lat: number; meet_lon: number; notes: string;
+  dest_name: string | null; dest_lat: number | null; dest_lon: number | null; owner_name: string;
   route: LngLat[] | null; distance_m: number | null; duration_s: number | null;
   riders: string[];
 };
 
 export type NewEvent = {
-  title: string; meetName: string; meet: LngLat; startsAt: Date; level: Level; notes: string;
-  route: SavedRoute | null;
+  title: string; meetName: string; meet: LngLat; destName: string; dest: LngLat;
+  startsAt: Date; level: Level; notes: string; route: PlannedRoute;
 };
 
 const fail = 'No se pudo conectar. Revisa tu conexión.';
@@ -27,8 +28,9 @@ export async function createEvent(e: NewEvent): Promise<string> {
   const { data, error } = await supabase.from('events').insert({
     title: e.title, meet_name: e.meetName.slice(0, 200), meet_lon: e.meet[0], meet_lat: e.meet[1],
     starts_at: e.startsAt.toISOString(), level: e.level, notes: e.notes,
-    route: e.route ? simplify(e.route.geometry, 1500) : null,
-    distance_m: e.route?.distance_m ?? null, duration_s: e.route?.duration_s ?? null,
+    dest_name: e.destName.slice(0, 200), dest_lon: e.dest[0], dest_lat: e.dest[1],
+    route: simplify(e.route.coordinates, 1500),
+    distance_m: e.route.distance_m, duration_s: e.route.duration_s,
   }).select('id').single();
   if (error) throw new Error('No se pudo crear la salida.');
   return data.id as string;
@@ -64,8 +66,10 @@ export function invitation(e: RideEvent, route: string): string {
   return [
     `🏍️ *${e.title}*`,
     `📅 ${when(e.starts_at)}`,
-    `📍 ${e.meet_name}`,
+    `📍 Salida: ${e.meet_name}`,
     mapLink(e.meet_lat, e.meet_lon),
+    e.dest_name ? `🏁 Llegada: ${e.dest_name}` : '',
+    e.dest_lat != null && e.dest_lon != null ? mapLink(e.dest_lat, e.dest_lon) : '',
     `Nivel: ${e.level}`,
     route,
     e.notes,

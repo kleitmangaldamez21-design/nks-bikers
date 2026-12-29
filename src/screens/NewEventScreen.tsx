@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react';
-import * as Location from 'expo-location';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, Text, View } from 'react-native';
 import DateTimeField from '../components/DateTimeField';
-import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
+import PlacePicker, { Spot } from '../components/PlacePicker';
+import { Button, Field, Notice, errorText, s } from '../components/ui';
 import { formatKm } from '../lib/geo';
 import type { RootStack } from '../navigation';
 import { createEvent, Level, LEVELS } from '../services/events';
-import { Place, searchPlaces } from '../services/places';
-import { listRoutes, LngLat, SavedRoute } from '../services/routes';
+import { calculateRoute, listRoutes, PlannedRoute, SavedRoute } from '../services/routes';
+import { END_COLOR, START_COLOR } from '../theme';
 
 export default function NewEventScreen({ navigation }: NativeStackScreenProps<RootStack, 'Nueva salida'>) {
   const [title, setTitle] = useState('');
-  const [query, setQuery] = useState('');
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [meet, setMeet] = useState<{ name: string; lngLat: LngLat } | null>(null);
+  const [meet, setMeet] = useState<Spot | null>(null);
+  const [dest, setDest] = useState<Spot | null>(null);
   const [date, setDate] = useState('');
   const [level, setLevel] = useState<Level>('Principiante');
   const [notes, setNotes] = useState('');
@@ -31,29 +30,30 @@ export default function NewEventScreen({ navigation }: NativeStackScreenProps<Ro
     setBusy(false);
   }
 
-  const search = () => run(async () => {
-    const found = await searchPlaces(query.trim(), [-89.2182, 13.6929]);
-    setPlaces(found);
-    if (!found.length) setError('No se encontraron lugares con ese nombre.');
-  });
-
-  const useMyLocation = () => run(async () => {
-    const { granted } = await Location.requestForegroundPermissionsAsync();
-    if (!granted) throw new Error('Permite la ubicación para usar tu posición.');
-    const { coords } = await Location.getCurrentPositionAsync({});
-    setMeet({ name: 'Ubicación marcada', lngLat: [coords.longitude, coords.latitude] });
-    setPlaces([]);
-  });
+  // Una ruta guardada fija los dos puntos; cambiar un punto descarta esa ruta.
+  const applySaved = (r: SavedRoute) => {
+    if (route?.id === r.id) return setRoute(null);
+    setRoute(r);
+    setMeet({ name: `Inicio de ${r.name}`, lngLat: r.geometry[0] });
+    setDest({ name: `Final de ${r.name}`, lngLat: r.geometry[r.geometry.length - 1] });
+  };
 
   const save = () => run(async () => {
     const startsAt = new Date(date);
     if (!title.trim()) throw new Error('Ponle un nombre a la salida.');
-    if (!meet) throw new Error('Elige el punto de encuentro.');
+    if (!meet) throw new Error('Elige el punto de salida.');
+    if (!dest) throw new Error('Elige el punto de llegada.');
     if (Number.isNaN(startsAt.getTime())) throw new Error('Indica el día y la hora.');
     if (startsAt.getTime() < Date.now()) throw new Error('La fecha ya pasó.');
+    const planned: PlannedRoute = route
+      ? { coordinates: route.geometry, distance_m: route.distance_m, duration_s: route.duration_s }
+      : await calculateRoute([meet.lngLat, dest.lngLat]);
+    // "Mi ubicación" no le sirve a quien recibe la invitación.
+    const shared = (spot: Spot, fallback: string) => (spot.name === 'Mi ubicación' ? fallback : spot.name);
     const id = await createEvent({
-      title: title.trim(), meetName: meet.name.trim() || 'Punto de encuentro', meet: meet.lngLat,
-      startsAt, level, notes: notes.trim(), route,
+      title: title.trim(), startsAt, level, notes: notes.trim(), route: planned,
+      meet: meet.lngLat, meetName: shared(meet, 'Punto marcado en el mapa'),
+      dest: dest.lngLat, destName: shared(dest, 'Punto marcado en el mapa'),
     });
     navigation.replace('Salida', { id });
   });
@@ -61,21 +61,10 @@ export default function NewEventScreen({ navigation }: NativeStackScreenProps<Ro
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       <Field label="Nombre de la salida" value={title} onChangeText={setTitle} maxLength={80} />
-      {meet ? (
-        <Card>
-          <Field label="Punto de encuentro" value={meet.name} onChangeText={(name) => setMeet({ ...meet, name })} maxLength={200} />
-          <Button variant="ghost" title="Cambiar punto" onPress={() => setMeet(null)} />
-        </Card>
-      ) : (
-        <>
-          <Field label="Punto de encuentro: busca un lugar" value={query} onChangeText={setQuery} onSubmitEditing={() => query.trim() && search()} returnKeyType="search" maxLength={120} />
-          <Button variant="ghost" title="Buscar lugar" onPress={search} disabled={busy || !query.trim()} />
-          {places.map((p) => (
-            <Button key={p.id} variant="ghost" title={p.label} onPress={() => { setMeet({ name: p.label, lngLat: p.lngLat }); setPlaces([]); }} />
-          ))}
-          <Button variant="ghost" title="Usar mi ubicación actual" onPress={useMyLocation} disabled={busy} />
-        </>
-      )}
+      <PlacePicker label="Punto de salida" color={START_COLOR} value={meet} near={dest?.lngLat}
+        onChange={(spot) => { setMeet(spot); setRoute(null); }} />
+      <PlacePicker label="Punto de llegada" color={END_COLOR} value={dest} near={meet?.lngLat}
+        onChange={(spot) => { setDest(spot); setRoute(null); }} />
       <DateTimeField label="Día y hora" value={date} onChange={setDate} />
       <Text style={s.muted}>Nivel</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -85,11 +74,10 @@ export default function NewEventScreen({ navigation }: NativeStackScreenProps<Ro
           </View>
         ))}
       </View>
-      <Text style={s.muted}>Ruta (opcional)</Text>
-      {routes.length === 0 && <Notice tone="muted" text="No tienes rutas guardadas. Puedes crear una en la pestaña Rutas." />}
+      {routes.length > 0 && <Text style={s.muted}>O usa una ruta guardada (conserva sus paradas)</Text>}
       {routes.map((r) => (
         <Button key={r.id} title={`${r.name} · ${formatKm(r.distance_m)}`} variant={route?.id === r.id ? 'primary' : 'ghost'}
-          onPress={() => setRoute(route?.id === r.id ? null : r)} />
+          onPress={() => applySaved(r)} />
       ))}
       <Field label="Notas (opcional)" value={notes} onChangeText={setNotes} maxLength={500} multiline />
       <Notice text={error} />

@@ -20,3 +20,7 @@ export const MAP_STYLE_LIGHT = process.env.EXPO_PUBLIC_MAP_STYLE_URL || `${style
 export const MAP_STYLE = isDark ? `${styles}dark` : MAP_STYLE_LIGHT;
 
 paintPage(colors.bg);
+
+/** Color de los marcadores de salida y llegada. */
+export const START_COLOR = '#17804A';
+export const END_COLOR = '#C42B1C';
