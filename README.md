@@ -8,15 +8,15 @@ App web para motociclistas (React Native + Expo para web). El mismo código pued
 
 **Programado** (compila y empaqueta; falta probarlo en un teléfono real con un proyecto Supabase):
 versión web probada en navegador con un backend simulado; registro e inicio de sesión, perfil, checklist persistente con copia local, planificación y guardado
-de rutas, grabación GPS, historial y detalle de recorridos, búsqueda de lugares, gasolineras, talleres y paradas, seguimiento de una ruta guardada, garaje y mantenimientos, modo claro u oscuro, club privado con ubicación en vivo y buscador de motociclistas, ir a un destino por búsqueda, recuperar contraseña (web), eliminar cuenta, salidas con punto de salida y llegada, nivel, ruta y confirmaciones compartidas por WhatsApp, botón SOS por WhatsApp, pausa de recorrido y tiempo restante en la ruta seguida.
+de rutas, grabación GPS, historial y detalle de recorridos, búsqueda de lugares, gasolineras, talleres y paradas, seguimiento de una ruta guardada, garaje y mantenimientos, modo claro u oscuro, club privado con ubicación en vivo y buscador de motociclistas, ir a un destino por búsqueda, recuperar contraseña (web), eliminar cuenta, salidas con punto de salida y llegada, nivel, ruta y confirmaciones compartidas por WhatsApp, fotos y calificaciones de salidas, invitación al club por WhatsApp, botón SOS por WhatsApp, pausa de recorrido y tiempo restante en la ruta seguida.
 
 **Límite de la web:** el GPS solo se graba con la página abierta y la pantalla encendida.
 
 **Pendiente:** uso sin conexión desde cero (la página necesita red para cargar), revisión legal de la política de privacidad,
 navegación giro a giro con voz, GPX.
 
-**Fase 3 (parcial):** ya hay club privado, ubicación compartida y salidas (rodadas). Pendiente: comunidad, calificaciones,
-fotografías y notificaciones sociales.
+**Fase 3 (parcial):** ya hay club privado, ubicación compartida y salidas (rodadas). Pendiente: comunidad, notificaciones sociales
+y una comunidad abierta.
 
 ## Arquitectura
 
@@ -56,6 +56,8 @@ scripts/logo.py      genera el logo
 | clubs, club_members | club privado y sus miembros (solo mediante funciones) |
 | live_locations | posición y recorrido en curso de quien comparte |
 | events, event_rsvps | salidas y confirmaciones (se abren por id mediante funciones) |
+| event_ratings | calificaciones de salidas |
+| Storage `event-photos` | fotos de salidas (privado) |
 | routes | rutas guardadas: nombre, distancia, duración, línea |
 | rides | recorridos: inicio, fin, distancia, tiempo, velocidad máxima, trazado |
 
@@ -74,7 +76,7 @@ Cada usuario solo accede a sus filas. La ubicación en vivo se lee con `club_rid
 Requisitos: Node 22, cuenta en supabase.com, clave gratuita en openrouteservice.org y cuenta en expo.dev.
 
 1. `npm install`
-2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql` y `0006_event_destination.sql`.
+2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql` y `0007_event_memories.sql`.
 3. Publica la función de rutas:
    ```
    npx supabase login

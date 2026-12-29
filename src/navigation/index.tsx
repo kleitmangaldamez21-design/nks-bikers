@@ -8,7 +8,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { s } from '../components/ui';
 import { isConfigured, openedFromRecovery, supabase } from '../lib/supabase';
 import { isDark } from '../lib/themeMode';
-import { takePendingEvent } from '../lib/pendingEvent';
+import { takePendingClub, takePendingEvent } from '../lib/pendingEvent';
 import AuthScreen from '../screens/AuthScreen';
 import ChecklistScreen from '../screens/ChecklistScreen';
 import EventScreen from '../screens/EventScreen';
@@ -26,7 +26,7 @@ import { colors } from '../theme';
 import { UserIdContext } from './session';
 
 export type RootStack = {
-  Inicio: { screen: string } | undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
+  Inicio: { screen: string; params?: { invited: boolean } } | undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
   Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string };
 };
 
@@ -102,6 +102,7 @@ export default function RootNavigator() {
     <UserIdContext.Provider value={userId}>
       <NavigationContainer ref={navigation} theme={theme} onReady={() => {
         const id = takePendingEvent(); // se abrió desde un enlace de invitación
+        if (takePendingClub()) navigation.navigate('Inicio', { screen: 'En vivo', params: { invited: true } });
         if (id) navigation.navigate('Salida', { id });
       }}>
         <Stack.Navigator screenOptions={{ headerShadowVisible: false, headerStyle: { backgroundColor: colors.bg } }}>

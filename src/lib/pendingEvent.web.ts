@@ -1,4 +1,4 @@
-// Guarda la invitación de la dirección (?salida=id) para abrirla después de iniciar sesión.
+// Guarda la invitación de la dirección (?salida=id o ?club=1) para abrirla después de iniciar sesión.
 import { isUuid } from './invite';
 
 const KEY = 'pending-event';
@@ -10,6 +10,25 @@ if (invited !== null) {
   window.history.replaceState(null, '', url.href);
   if (isUuid(invited)) {
     try { window.localStorage.setItem(KEY, invited); } catch { /* navegación privada */ }
+  }
+}
+
+const CLUB = 'pending-club';
+
+const toClub = url.searchParams.has('club');
+if (toClub) {
+  url.searchParams.delete('club');
+  window.history.replaceState(null, '', url.href);
+  try { window.localStorage.setItem(CLUB, '1'); } catch { /* navegación privada */ }
+}
+
+export function takePendingClub(): boolean {
+  try {
+    const pending = window.localStorage.getItem(CLUB) === '1';
+    window.localStorage.removeItem(CLUB);
+    return pending;
+  } catch {
+    return toClub;
   }
 }
 

@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, Text, View } from 'react-native';
 import BikeMap from '../components/BikeMap';
+import EventMemories from '../components/EventMemories';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
 import { formatDuration, formatKm } from '../lib/geo';
@@ -11,6 +12,7 @@ import { mapLink, openExternal, whatsappLink } from '../lib/links';
 import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
 import { answerEvent, deleteEvent, getEvent, invitation, RideEvent, when } from '../services/events';
+import { removeEventPhotos } from '../services/memories';
 import type { SavedRoute } from '../services/routes';
 import { END_COLOR, START_COLOR } from '../theme';
 
@@ -81,13 +83,20 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
           <Text style={s.muted}>Confirmados ({event.riders.length})</Text>
           {event.riders.map((name, i) => <Text key={i} style={s.text}>{name || 'Motociclista'}</Text>)}
         </Card>
+        {event.my_going && (
+          <EventMemories eventId={id} userId={userId} isOwner={event.is_owner} started={Date.parse(event.starts_at) <= Date.now()} />
+        )}
         <Button title="Compartir por WhatsApp" onPress={() => openExternal(whatsappLink(invitation(event, summary)))} />
         <Button variant="ghost" title="Cómo llegar al punto de salida" onPress={() => openExternal(mapLink(event.meet_lat, event.meet_lon))} />
         {event.route && <Button variant="ghost" title="Seguir esta ruta en Rodar" onPress={follow} disabled={busy} />}
         {event.is_owner && (
           <Button variant="danger" title="Cancelar salida" disabled={busy}
             onPress={() => confirm('Cancelar salida', 'Se eliminará para todos.', 'Eliminar',
-              () => run(async () => { await deleteEvent(id); navigation.goBack(); }))} />
+              () => run(async () => {
+                await removeEventPhotos(id).catch(() => {}); // sin fotos o sin almacenamiento configurado
+                await deleteEvent(id);
+                navigation.goBack();
+              }))} />
         )}
       </ScrollView>
     </View>
