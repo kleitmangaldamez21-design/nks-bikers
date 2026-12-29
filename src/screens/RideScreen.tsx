@@ -12,6 +12,13 @@ import { finishRide } from '../services/rides';
 import { listRoutes, SavedRoute } from '../services/routes';
 import { ActiveRide, getActivePoints, getActiveRide, resumeTracking, startRide } from '../services/tracking';
 
+const Stat = ({ value, label }: { value: string; label: string }) => (
+  <View style={{ alignItems: 'center', flex: 1 }}>
+    <Text style={[s.title, { fontSize: 26 }]}>{value}</Text>
+    <Text style={s.muted}>{label}</Text>
+  </View>
+);
+
 export default function RideScreen() {
   const userId = useUserId();
   const [ride, setRide] = useState<ActiveRide | null>(null);
@@ -109,9 +116,9 @@ export default function RideScreen() {
         ))}
         {ride && (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={s.title}>{Math.round(speed)} km/h</Text>
-            <Text style={s.title}>{formatKm(stats.distance_m)}</Text>
-            <Text style={s.title}>{formatDuration((Date.now() - Date.parse(ride.startedAt)) / 1000)}</Text>
+            <Stat value={String(Math.round(speed))} label="km/h" />
+            <Stat value={formatKm(stats.distance_m)} label="distancia" />
+            <Stat value={formatDuration((Date.now() - Date.parse(ride.startedAt)) / 1000)} label="tiempo" />
           </View>
         )}
         <Notice text={error} />

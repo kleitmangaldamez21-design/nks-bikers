@@ -3,9 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { bounds } from '../lib/geo';
 import { MapPin, POI_COLOR } from '../lib/poi';
 import { LngLat } from '../services/routes';
-import { colors } from '../theme';
+import { colors, MAP_STYLE } from '../theme';
 
-const STYLE_URL = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty';
 const SAN_SALVADOR: LngLat = [-89.2182, 13.6929];
 
 export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center, fitGuide = true }: {
@@ -15,7 +14,7 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
 }) {
   const fit = !follow && line.length > 1;
   return (
-    <Map style={{ flex: 1 }} mapStyle={STYLE_URL}
+    <Map style={{ flex: 1 }} mapStyle={MAP_STYLE}
       onLongPress={(e) => onLongPress?.(e.nativeEvent.lngLat as LngLat)}>
       <Camera
         initialViewState={{ center: SAN_SALVADOR, zoom: 11 }}

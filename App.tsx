@@ -6,7 +6,7 @@ import RootNavigator from './src/navigation';
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <RootNavigator />
     </SafeAreaProvider>
   );

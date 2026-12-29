@@ -46,8 +46,8 @@ export default function AuthScreen() {
   return (
     <SafeAreaView style={s.screen}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-          <Image source={require('../../assets/logo.png')} style={{ width: 200, height: 200, alignSelf: 'center' }} accessibilityLabel="Logo: fénix en llamas" />
+        <ScrollView contentContainerStyle={[s.content, { flexGrow: 1, justifyContent: 'center' }]} keyboardShouldPersistTaps="handled">
+          <Image source={require('../../assets/logo.png')} style={{ width: 140, height: 140, alignSelf: 'center' }} accessibilityLabel="Logo: fénix en llamas" />
           <Text style={[s.title, { textAlign: 'center', fontSize: 30 }]}>Nk&apos;s Bikers</Text>
           {register && <Field label="Nombre o apodo" value={name} onChangeText={setName} maxLength={60} />}
           <Field label="Correo" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
@@ -56,7 +56,7 @@ export default function AuthScreen() {
           <Notice text={info} tone="success" />
           <Button title={register ? 'Crear cuenta' : 'Entrar'} onPress={submit} loading={busy} />
           <Button variant="ghost" title={register ? 'Ya tengo cuenta' : 'Crear cuenta nueva'} onPress={() => { setRegister(!register); setError(''); }} />
-          {!register && Platform.OS === 'web' && <Button variant="ghost" title="Olvidé mi contraseña" onPress={recover} />}
+          {!register && Platform.OS === 'web' && <Text accessibilityRole="button" style={[s.muted, { textAlign: 'center', paddingVertical: 8 }]} onPress={recover}>Olvidé mi contraseña</Text>}
           {Platform.OS === 'web' && <Text style={[s.muted, { textAlign: 'center' }]} onPress={openPrivacy}>Política de privacidad</Text>}
         </ScrollView>
       </KeyboardAvoidingView>

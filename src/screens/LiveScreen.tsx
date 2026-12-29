@@ -72,7 +72,7 @@ export default function LiveScreen() {
         <BikeMap
           pois={located.map((r) => ({
             id: r.user_id, name: r.display_name || 'Sin nombre', lngLat: [r.lon!, r.lat!] as [number, number],
-            color: Date.now() - Date.parse(r.updated_at!) < RECENT_MS ? colors.primary : '#8A7F77',
+            color: Date.now() - Date.parse(r.updated_at!) < RECENT_MS ? colors.primary : '#9A969F',
           }))}
           guide={selected?.track ?? []}
           fitGuide={false}

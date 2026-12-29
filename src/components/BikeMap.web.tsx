@@ -4,10 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import { bounds } from '../lib/geo';
 import { MapPin, POI_COLOR } from '../lib/poi';
 import type { LngLat } from '../services/routes';
-import { colors } from '../theme';
+import { colors, MAP_STYLE } from '../theme';
 
-const STYLE_URL = process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/liberty';
 const SAN_SALVADOR: LngLat = [-89.2182, 13.6929];
+
+/** Marcador plano: círculo con borde blanco. */
+function dot(color: string, size: number) {
+  const el = document.createElement('div');
+  el.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer`;
+  return el;
+}
 
 export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center, fitGuide = true }: {
   line?: LngLat[]; markers?: LngLat[]; follow?: boolean; showUser?: boolean;
@@ -24,7 +30,7 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
   useEffect(() => {
     let instance: maplibregl.Map;
     try {
-      instance = new maplibregl.Map({ container: box.current!, style: STYLE_URL, center: SAN_SALVADOR, zoom: 11 });
+      instance = new maplibregl.Map({ container: box.current!, style: MAP_STYLE, center: SAN_SALVADOR, zoom: 11 });
     } catch {
       setFailed(true); // navegador sin WebGL
       return;
@@ -72,7 +78,7 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
   useEffect(() => {
     if (!map.current) return;
     const created = pois.map((p) => {
-      const marker = new maplibregl.Marker({ color: p.color ?? POI_COLOR[p.kind!], scale: 0.8 })
+      const marker = new maplibregl.Marker({ element: dot(p.color ?? POI_COLOR[p.kind!], 16) })
         .setLngLat(p.lngLat).setPopup(new maplibregl.Popup().setText(p.name)).addTo(map.current!);
       marker.getElement().addEventListener('click', (e) => { e.stopPropagation(); marker.togglePopup(); });
       return marker;
@@ -88,7 +94,7 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
   const pointsKey = JSON.stringify(points);
   useEffect(() => {
     if (!map.current) return;
-    const created = points.map((p) => new maplibregl.Marker({ color: colors.primary }).setLngLat(p).addTo(map.current!));
+    const created = points.map((p) => new maplibregl.Marker({ element: dot(colors.primary, 18) }).setLngLat(p).addTo(map.current!));
     return () => created.forEach((c) => c.remove());
   }, [ready, pointsKey]);
 

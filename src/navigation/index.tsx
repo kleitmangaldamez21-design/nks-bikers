@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { ComponentProps, useEffect, useState } from 'react';
+import Feather from '@expo/vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DarkTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { s } from '../components/ui';
 import { isConfigured, openedFromRecovery, supabase } from '../lib/supabase';
@@ -24,19 +25,28 @@ export type RootStack = { Inicio: undefined; Recorrido: { id: string }; 'Mi gara
 const LAST_USER = 'auth:last-user';
 const Stack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator();
-const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, primary: colors.primary, background: colors.bg, card: colors.card, border: colors.border, text: colors.text } };
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: colors.ink, background: colors.bg, card: colors.bg, border: colors.border, text: colors.text } };
 
-const icon = (symbol: string) => ({ color }: { color: string }) => <Text style={{ color, fontSize: 20 }}>{symbol}</Text>;
+const icon = (name: ComponentProps<typeof Feather>['name']) =>
+  ({ color }: { color: string }) => <Feather name={name} color={color} size={21} />;
 
 function Tabs() {
   return (
-    <Tab.Navigator screenOptions={{ tabBarActiveTintColor: colors.primary }}>
-      <Tab.Screen name="Rodar" component={RideScreen} options={{ tabBarIcon: icon('◉') }} />
-      <Tab.Screen name="En vivo" component={LiveScreen} options={{ tabBarIcon: icon('◎') }} />
-      <Tab.Screen name="Rutas" component={RoutesScreen} options={{ tabBarIcon: icon('⌖') }} />
-      <Tab.Screen name="Checklist" component={ChecklistScreen} options={{ tabBarIcon: icon('☑') }} />
-      <Tab.Screen name="Historial" component={HistoryScreen} options={{ tabBarIcon: icon('≡') }} />
-      <Tab.Screen name="Perfil" component={ProfileScreen} options={{ tabBarIcon: icon('☻') }} />
+    <Tab.Navigator screenOptions={{
+      tabBarActiveTintColor: colors.primary,
+      tabBarInactiveTintColor: colors.muted,
+      tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, height: 64, paddingTop: 6 },
+      tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+      headerStyle: { backgroundColor: colors.bg },
+      headerShadowVisible: false,
+      headerTitleStyle: { fontSize: 18, fontWeight: '700' },
+    }}>
+      <Tab.Screen name="Rodar" component={RideScreen} options={{ tabBarIcon: icon('navigation') }} />
+      <Tab.Screen name="En vivo" component={LiveScreen} options={{ tabBarIcon: icon('radio') }} />
+      <Tab.Screen name="Rutas" component={RoutesScreen} options={{ tabBarIcon: icon('map') }} />
+      <Tab.Screen name="Checklist" component={ChecklistScreen} options={{ tabBarIcon: icon('check-square') }} />
+      <Tab.Screen name="Historial" component={HistoryScreen} options={{ tabBarIcon: icon('clock') }} />
+      <Tab.Screen name="Perfil" component={ProfileScreen} options={{ tabBarIcon: icon('user') }} />
     </Tab.Navigator>
   );
 }
@@ -75,7 +85,7 @@ export default function RootNavigator() {
   return (
     <UserIdContext.Provider value={userId}>
       <NavigationContainer theme={theme}>
-        <Stack.Navigator>
+        <Stack.Navigator screenOptions={{ headerShadowVisible: false, headerStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="Inicio" component={Tabs} options={{ headerShown: false }} />
           <Stack.Screen name="Mi garaje" component={GarageScreen} />
           <Stack.Screen name="Recorrido" component={RideDetailScreen} />

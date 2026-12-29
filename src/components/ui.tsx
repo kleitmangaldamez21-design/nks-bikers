@@ -9,9 +9,9 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled 
   const off = loading || disabled;
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: off }} disabled={off} onPress={onPress}
-      style={({ pressed }) => [s.button, s[variant], (pressed || off) && { opacity: 0.6 }]}>
-      {loading ? <ActivityIndicator color={colors.text} /> : (
-        <Text style={[s.buttonText, variant === 'primary' && { color: colors.primaryText }]}>{title}</Text>
+      style={({ pressed }) => [s.button, s[variant], pressed && { opacity: 0.7 }, off && { opacity: 0.4 }]}>
+      {loading ? <ActivityIndicator color={variant === 'primary' ? colors.inkText : colors.text} /> : (
+        <Text style={[s.buttonText, variant === 'primary' && { color: colors.inkText }, variant === 'danger' && { color: colors.danger }]}>{title}</Text>
       )}
     </Pressable>
   );
@@ -37,15 +37,15 @@ export const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Ocur
 
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.m, gap: space.m },
-  title: { color: colors.text, fontSize: 22, fontWeight: '800' },
+  content: { padding: 20, gap: space.m },
+  title: { color: colors.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
   text: { color: colors.text, fontSize: 16 },
-  muted: { color: colors.muted, fontSize: 13 },
-  card: { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 14, padding: space.m, gap: space.s },
-  input: { color: colors.text, borderColor: colors.border, borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 16 },
-  button: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.m },
-  primary: { backgroundColor: colors.primary },
-  ghost: { borderWidth: 1, borderColor: colors.border },
-  danger: { borderWidth: 1, borderColor: colors.danger },
-  buttonText: { color: colors.text, fontWeight: '700', fontSize: 16 },
+  muted: { color: colors.muted, fontSize: 13, lineHeight: 18 },
+  card: { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 20, padding: space.m, gap: space.s },
+  input: { color: colors.text, backgroundColor: colors.soft, borderRadius: 14, paddingHorizontal: space.m, paddingVertical: 14, fontSize: 16 },
+  button: { minHeight: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  primary: { backgroundColor: colors.ink },
+  ghost: { backgroundColor: colors.soft },
+  danger: { backgroundColor: colors.dangerSoft },
+  buttonText: { color: colors.text, fontWeight: '600', fontSize: 15 },
 });

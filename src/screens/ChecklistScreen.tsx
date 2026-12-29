@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import Feather from '@expo/vector-icons/Feather';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useUserId } from '../navigation/session';
@@ -36,16 +37,20 @@ export default function ChecklistScreen() {
       <Text style={s.title}>{ready ? '¡Listo para rodar!' : `Revisión: ${done} de ${list.items.length}`}</Text>
       <Notice tone="muted" text={list.dirty ? 'Guardado en el teléfono; se sincronizará al tener conexión.' : ''} />
       <Notice text={error} />
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.soft }}>
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: ready ? colors.success : colors.primary, width: `${list.items.length ? (done / list.items.length) * 100 : 0}%` }} />
+      </View>
       <Card>
         {list.items.map((item) => (
           <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }} style={{ flex: 1, paddingVertical: 12 }}
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.done }} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}
               onPress={() => update(list.items.map((i) => (i.id === item.id ? { ...i, done: !i.done } : i)))}>
-              <Text style={[s.text, item.done && { color: colors.success }]}>{item.done ? '☑' : '☐'}  {item.label}</Text>
+              <Feather name={item.done ? 'check-circle' : 'circle'} size={22} color={item.done ? colors.success : colors.muted} />
+              <Text style={[s.text, { flex: 1 }, item.done && { color: colors.muted }]}>{item.label}</Text>
             </Pressable>
             <Pressable accessibilityLabel={`Quitar ${item.label}`} hitSlop={12}
               onPress={() => update(list.items.filter((i) => i.id !== item.id))}>
-              <Text style={s.muted}>✕</Text>
+              <Feather name="x" size={18} color={colors.muted} />
             </Pressable>
           </View>
         ))}
