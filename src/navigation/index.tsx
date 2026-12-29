@@ -7,6 +7,7 @@ import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { s } from '../components/ui';
 import { isConfigured, openedFromRecovery, supabase } from '../lib/supabase';
+import { isDark } from '../lib/themeMode';
 import AuthScreen from '../screens/AuthScreen';
 import ChecklistScreen from '../screens/ChecklistScreen';
 import GarageScreen from '../screens/GarageScreen';
@@ -25,7 +26,7 @@ export type RootStack = { Inicio: undefined; Recorrido: { id: string }; 'Mi gara
 const LAST_USER = 'auth:last-user';
 const Stack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator();
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: colors.ink, background: colors.bg, card: colors.bg, border: colors.border, text: colors.text } };
+const theme = { ...DefaultTheme, dark: isDark, colors: { ...DefaultTheme.colors, primary: colors.ink, background: colors.bg, card: colors.bg, border: colors.border, text: colors.text } };
 
 const icon = (name: ComponentProps<typeof Feather>['name']) =>
   ({ color }: { color: string }) => <Feather name={name} color={color} size={21} />;

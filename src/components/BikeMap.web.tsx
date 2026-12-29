@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { bounds } from '../lib/geo';
 import { MapPin, POI_COLOR } from '../lib/poi';
 import type { LngLat } from '../services/routes';
-import { colors, MAP_STYLE } from '../theme';
+import { colors, MAP_STYLE, MAP_STYLE_LIGHT } from '../theme';
 
 const SAN_SALVADOR: LngLat = [-89.2182, 13.6929];
 
@@ -36,6 +36,15 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
       return;
     }
     map.current = instance;
+    // Si el estilo oscuro no carga, se usa el claro.
+    let styled = false;
+    let fellBack = MAP_STYLE === MAP_STYLE_LIGHT;
+    instance.once('styledata', () => { styled = true; });
+    instance.on('error', () => {
+      if (styled || fellBack) return;
+      fellBack = true;
+      instance.setStyle(MAP_STYLE_LIGHT);
+    });
     instance.on('load', () => setReady(true));
     instance.on('click', (e) => press.current?.([e.lngLat.lng, e.lngLat.lat]));
     const observer = new ResizeObserver(() => instance.resize());

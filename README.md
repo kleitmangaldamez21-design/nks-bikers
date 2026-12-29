@@ -8,7 +8,7 @@ App web para motociclistas (React Native + Expo para web). El mismo código pued
 
 **Programado** (compila y empaqueta; falta probarlo en un teléfono real con un proyecto Supabase):
 versión web probada en navegador con un backend simulado; registro e inicio de sesión, perfil, checklist persistente con copia local, planificación y guardado
-de rutas, grabación GPS, historial y detalle de recorridos, búsqueda de lugares, gasolineras, talleres y paradas, seguimiento de una ruta guardada, garaje y mantenimientos, club privado con ubicación en vivo y buscador de motociclistas, ir a un destino por búsqueda, recuperar contraseña (web) y eliminar cuenta.
+de rutas, grabación GPS, historial y detalle de recorridos, búsqueda de lugares, gasolineras, talleres y paradas, seguimiento de una ruta guardada, garaje y mantenimientos, modo claro u oscuro, club privado con ubicación en vivo y buscador de motociclistas, ir a un destino por búsqueda, recuperar contraseña (web) y eliminar cuenta.
 
 **Límite de la web:** el GPS solo se graba con la página abierta y la pantalla encendida.
 

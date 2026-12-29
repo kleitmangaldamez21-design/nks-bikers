@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStack } from '../navigation';
-import { Image, Platform, ScrollView } from 'react-native';
+import { Image, Platform, ScrollView, Text, View } from 'react-native';
 import { Button, Field, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
 import { openPrivacy } from '../lib/links';
+import { canChooseTheme, setThemeMode, ThemeMode, themeMode } from '../lib/themeMode';
 import { supabase } from '../lib/supabase';
 import { useUserId } from '../navigation/session';
 import { setSharing } from '../services/live';
 import { deleteAccount } from '../services/account';
 import { getActiveRide } from '../services/tracking';
+
+const THEMES: [ThemeMode, string][] = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']];
 
 export default function ProfileScreen() {
   const userId = useUserId();
@@ -60,6 +63,18 @@ export default function ProfileScreen() {
       <Notice text={error} />
       <Notice text={info} tone="success" />
       <Button title="Guardar" onPress={save} disabled={!loaded} />
+      {canChooseTheme && (
+        <View style={{ gap: 6 }}>
+          <Text style={s.muted}>Apariencia</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {THEMES.map(([mode, label]) => (
+              <View key={mode} style={{ flex: 1 }}>
+                <Button title={label} variant={themeMode() === mode ? 'primary' : 'ghost'} onPress={() => setThemeMode(mode)} />
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
       <Button title="Mi garaje" variant="ghost" onPress={() => nav.navigate('Mi garaje')} />
       <Button title="Cerrar sesión" variant="ghost" onPress={signOut} />
       {Platform.OS === 'web' && <Button title="Política de privacidad" variant="ghost" onPress={openPrivacy} />}
