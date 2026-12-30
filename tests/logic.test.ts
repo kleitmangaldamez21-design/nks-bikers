@@ -4,6 +4,7 @@ import { defaultChecklist, mergeChecklist } from '../src/lib/checklist';
 import { kmLeft, serviceTone } from '../src/lib/garage';
 import { parsePois, poiQuery, sample } from '../src/lib/poi';
 import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversine, rideStats, simplify, TrackPoint } from '../src/lib/geo';
+import { GroupRider, light, rideAlerts, separated } from '../src/lib/group';
 import { uuid } from '../src/lib/id';
 import { dailyDistance, startOfDay, startOfMonth, totals } from '../src/lib/stats';
 
@@ -110,4 +111,36 @@ test('estadísticas por periodo', () => {
   assert.equal(week.avg_speed_kmh, 54);
   assert.equal(totals(rides, startOfMonth(now)).count, 3);
   assert.deepEqual(dailyDistance(rides, now).map((d) => d.distance_m), [0, 0, 0, 0, 60000, 0, 30000]);
+});
+
+const rider = (id: string, northKm: number, extra: Partial<GroupRider> = {}): GroupRider => ({
+  user_id: id, name: id, bike: '', status: 'ok', lat: 13.7 + northKm / 111.2, lon: -89.2,
+  speed_kmh: 40, battery: null, age_s: 5, still_s: 0, ...extra,
+});
+
+test('semáforo: parada real frente a ubicación desactualizada', () => {
+  assert.equal(light(rider('a', 0), 120), 'riding');
+  assert.equal(light(rider('a', 0, { still_s: 300 }), 120), 'stopped');
+  assert.equal(light(rider('a', 0, { still_s: 300, age_s: 300 }), 120), 'lost');
+  assert.equal(light(rider('a', 0, { status: 'help', age_s: 999 }), 120), 'sos');
+  assert.equal(light(rider('a', 0, { status: null }), 120), 'pending');
+});
+
+test('separación: solo queda fuera quien se alejó del grupo', () => {
+  const group = [rider('lider', 2), rider('b', 1.3), rider('c', 0.6), rider('rezagado', -3)];
+  assert.deepEqual([...separated(group, 1000, 120, 'lider')], ['rezagado']);
+});
+
+test('separación: dos solos, gana el grupo del líder', () => {
+  const two = [rider('lider', 5), rider('b', 0)];
+  assert.deepEqual([...separated(two, 1000, 120, 'lider')], ['b']);
+  assert.equal(separated(two, 1000, 120, null).size, 2);
+});
+
+test('avisos: SOS primero, sin señal, batería y retiro', () => {
+  const list = rideAlerts([rider('yo', 0, { battery: 10 }), rider('b', 0, { age_s: 500 }),
+    rider('c', 0, { status: 'help' }), rider('d', 0, { status: 'left', lat: null }), rider('e', 0, { status: null, lat: null })],
+    { me: 'yo', gapM: 1000, lostAfterS: 120, leaderId: null });
+  assert.deepEqual(list.map((a) => a.key).sort(), ['battery:yo', 'left:d', 'lost:b', 'sos:c']);
+  assert.equal(list[0].level, 'danger');
 });

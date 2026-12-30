@@ -15,6 +15,8 @@ import EventScreen from '../screens/EventScreen';
 import EventsScreen from '../screens/EventsScreen';
 import NewEventScreen from '../screens/NewEventScreen';
 import HomeScreen from '../screens/HomeScreen';
+import GroupRideScreen from '../screens/GroupRideScreen';
+import { resumeGroupRide, stopLoop } from '../services/groupRide';
 import GarageScreen from '../screens/GarageScreen';
 import HistoryScreen from '../screens/HistoryScreen';
 import LiveScreen from '../screens/LiveScreen';
@@ -28,7 +30,7 @@ import { UserIdContext } from './session';
 
 export type RootStack = {
   Principal: { screen: string; params?: { invited: boolean } } | undefined; Checklist: undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
-  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string };
+  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string }; Rodada: { id: string };
 };
 
 const navigation = createNavigationContainerRef<RootStack>();
@@ -82,6 +84,7 @@ export default function RootNavigator() {
           await AsyncStorage.setItem(LAST_USER, session.user.id);
           setUserId(session.user.id);
         } else if (event === 'SIGNED_OUT') {
+          stopLoop();
           await AsyncStorage.removeItem(LAST_USER);
           setUserId(null);
         } else if (event === 'INITIAL_SESSION') {
@@ -91,6 +94,9 @@ export default function RootNavigator() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // Si la app se cerró en modo rodada, se vuelve a compartir al abrirla.
+  useEffect(() => { if (userId) resumeGroupRide(userId).catch(() => {}); }, [userId]);
 
   if (!isConfigured) {
     return <View style={[s.screen, s.content, { justifyContent: 'center' }]}><Text style={s.title}>Falta configurar Supabase</Text><Text style={s.text}>Completa el archivo .env (ver README) y reinicia la app.</Text></View>;
@@ -112,6 +118,7 @@ export default function RootNavigator() {
           <Stack.Screen name="Perfil" component={ProfileScreen} />
           <Stack.Screen name="Mi garaje" component={GarageScreen} />
           <Stack.Screen name="Salida" component={EventScreen} />
+          <Stack.Screen name="Rodada" component={GroupRideScreen} options={{ title: 'Modo rodada' }} />
           <Stack.Screen name="Nueva salida" component={NewEventScreen} />
           <Stack.Screen name="Recorrido" component={RideDetailScreen} />
         </Stack.Navigator>

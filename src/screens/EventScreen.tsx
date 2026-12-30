@@ -79,6 +79,9 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
             </View>
           </View>
         )}
+        {event.my_going && (Date.now() >= Date.parse(event.starts_at) - 3 * 3600_000
+          ? Date.now() <= Date.parse(event.starts_at) + 18 * 3600_000 && <Button title="🏍️ Modo rodada" onPress={() => navigation.navigate('Rodada', { id })} />
+          : <Notice tone="muted" text="El modo rodada (grupo en vivo y avisos) se activa 3 horas antes de la salida." />)}
         <Card>
           <Text style={s.muted}>Confirmados ({event.riders.length})</Text>
           {event.riders.map((name, i) => <Text key={i} style={s.text}>{name || 'Motociclista'}</Text>)}

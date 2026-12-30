@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStack } from '../navigation';
 import BikeMap from '../components/BikeMap';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
 import { alongLine, etaSeconds, formatDuration, formatKm, rideStats, TrackPoint } from '../lib/geo';
 import { mapLink, openExternal, whatsappLink } from '../lib/links';
+import { activeGroupRide, checkIn } from '../services/groupRide';
 import { getSosContact } from '../services/sos';
 import { useUserId } from '../navigation/session';
 import { publishLive, stopPublishing } from '../services/live';
@@ -24,6 +27,7 @@ const Stat = ({ value, label }: { value: string; label: string }) => (
 
 export default function RideScreen() {
   const userId = useUserId();
+  const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const [ride, setRide] = useState<ActiveRide | null>(null);
   const [points, setPoints] = useState<TrackPoint[]>([]);
   const [busy, setBusy] = useState(false);
@@ -32,7 +36,10 @@ export default function RideScreen() {
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
   const [guide, setGuide] = useState<SavedRoute | null>(null);
   const [picking, setPicking] = useState(false);
+  const [groupRide, setGroupRide] = useState<string | null>(null);
   const [sos, setSos] = useState<{ url: string; contact: string; text: string } | null>(null);
+
+  useFocusEffect(useCallback(() => { activeGroupRide(userId).then(setGroupRide); }, [userId]));
 
   // Recupera un recorrido en curso si la app se cerró.
   useFocusEffect(useCallback(() => {
@@ -116,6 +123,9 @@ export default function RideScreen() {
       ? `Mi ubicación a las ${new Date(fix.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${fix.accuracy ? ` (±${Math.round(fix.accuracy)} m)` : ''}: ${mapLink(fix.lat, fix.lon)}`
       : 'No pude obtener mi ubicación.';
     const text = `SOS: necesito ayuda. ${where}`;
+    // En modo rodada, el grupo también ve la alerta.
+    const groupRide = await activeGroupRide(userId);
+    if (groupRide) await checkIn(userId, groupRide, 'help').catch(() => {});
     const contact = await getSosContact(userId);
     setSos({ url: whatsappLink(text, contact), contact, text });
   });
@@ -144,6 +154,7 @@ export default function RideScreen() {
         </Pressable>
       </View>
       <ScrollView style={{ flexGrow: 0, maxHeight: '55%' }} contentContainerStyle={s.content}>
+        {groupRide && <Button title="🏍️ Modo rodada activo: ver grupo" onPress={() => nav.navigate('Rodada', { id: groupRide })} />}
         {sos && (
           <Card>
             <Text style={s.text}>{sos.text}</Text>

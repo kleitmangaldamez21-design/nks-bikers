@@ -9,6 +9,7 @@ import { openPrivacy } from '../lib/links';
 import { canChooseTheme, setThemeMode, ThemeMode, themeMode } from '../lib/themeMode';
 import { supabase } from '../lib/supabase';
 import { useUserId } from '../navigation/session';
+import { activeGroupRide, checkIn, stopSharing } from '../services/groupRide';
 import { setSharing } from '../services/live';
 import { deleteAccount } from '../services/account';
 import { getSosContact, setSosContact } from '../services/sos';
@@ -46,6 +47,8 @@ export default function ProfileScreen() {
   async function signOut() {
     if (await getActiveRide()) return setError('Finaliza el recorrido en curso antes de cerrar sesión.');
     await setSharing(userId, false).catch(() => {});
+    const groupRide = await activeGroupRide(userId);
+    if (groupRide) await checkIn(userId, groupRide, 'left').catch(() => stopSharing(userId));
     await supabase.auth.signOut();
   }
 

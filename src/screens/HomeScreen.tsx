@@ -11,6 +11,7 @@ import { dailyDistance, startOfDay, startOfMonth, totals } from '../lib/stats';
 import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
 import { loadChecklist } from '../services/checklist';
+import { activeGroupRide } from '../services/groupRide';
 import { EventSummary, listEvents, when } from '../services/events';
 import { Club, loadClub, loadRiders, Rider } from '../services/live';
 import { listRides, RideSummary } from '../services/rides';
@@ -32,6 +33,7 @@ export default function HomeScreen() {
   const [next, setNext] = useState<EventSummary | null>(null);
   const [checklist, setChecklist] = useState({ done: 0, total: 0 });
   const [day, setDay] = useState(6);
+  const [groupRide, setGroupRide] = useState<string | null>(null);
   const [lostAfter, setLostAfter] = useState(5);
   const [error, setError] = useState('');
 
@@ -55,6 +57,7 @@ export default function HomeScreen() {
     listRides(userId).then((r) => setRides(r.rides)).catch((e) => setError(errorText(e)));
     listEvents().then((list) => setNext(list.find((e) => Date.parse(e.starts_at) > Date.now() - 12 * 3600_000 && e.my_going) ?? null)).catch(() => {});
     loadChecklist(userId).then((l) => setChecklist({ done: l.items.filter((i) => i.done).length, total: l.items.length })).catch(() => {});
+    activeGroupRide(userId).then(setGroupRide);
     loadGroup();
     const timer = setInterval(loadGroup, 15000);
     return () => clearInterval(timer);
@@ -91,6 +94,7 @@ export default function HomeScreen() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
+      {groupRide && <Button title="🏍️ Modo rodada activo: ver grupo" onPress={() => nav.navigate('Rodada', { id: groupRide })} />}
       <Button title="Iniciar recorrido" onPress={() => nav.navigate('Rodar')} />
       <Notice text={error} />
 
