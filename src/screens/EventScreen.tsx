@@ -43,7 +43,7 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
       distance_m: event.distance_m!, duration_s: event.duration_s!,
     };
     await AsyncStorage.setItem(`ride:guide:${userId}`, JSON.stringify(guide));
-    navigation.popTo('Inicio', { screen: 'Rodar' });
+    navigation.popTo('Principal', { screen: 'Rodar' });
   });
 
   return (

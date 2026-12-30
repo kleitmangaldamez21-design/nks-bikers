@@ -5,6 +5,7 @@ import { kmLeft, serviceTone } from '../src/lib/garage';
 import { parsePois, poiQuery, sample } from '../src/lib/poi';
 import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversine, rideStats, simplify, TrackPoint } from '../src/lib/geo';
 import { uuid } from '../src/lib/id';
+import { dailyDistance, startOfDay, startOfMonth, totals } from '../src/lib/stats';
 
 // 0.001° de latitud ≈ 111 m
 const p = (i: number, t: number, speed = 11, acc = 5): TrackPoint => [13.7 + i * 0.001, -89.2, t * 1000, speed, acc];
@@ -95,4 +96,18 @@ test('simplificar una línea conserva extremos y forma', () => {
   assert.ok(out.length <= 500);
   assert.deepEqual([out[0], out[out.length - 1]], [line[0], line[line.length - 1]]);
   assert.ok(line.every((q, i) => i % 50 || alongLine(q, out).off_m < 50));
+});
+
+test('estadísticas por periodo', () => {
+  const now = new Date(2026, 11, 29, 18);
+  const ride = (d: number, km: number, max: number) => ({
+    started_at: new Date(2026, 11, d, 8).toISOString(), ended_at: new Date(2026, 11, d, 9).toISOString(),
+    distance_m: km * 1000, moving_s: 3000, max_speed_kmh: max,
+  });
+  const rides = [ride(29, 30, 80), ride(27, 60, 95), ride(1, 10, 120)];
+  const week = totals(rides, startOfDay(now, 6));
+  assert.deepEqual([week.count, week.distance_m, week.stopped_s, week.max_speed_kmh, week.longest_m], [2, 90000, 1200, 95, 60000]);
+  assert.equal(week.avg_speed_kmh, 54);
+  assert.equal(totals(rides, startOfMonth(now)).count, 3);
+  assert.deepEqual(dailyDistance(rides, now).map((d) => d.distance_m), [0, 0, 0, 0, 60000, 0, 30000]);
 });

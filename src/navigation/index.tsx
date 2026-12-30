@@ -14,6 +14,7 @@ import ChecklistScreen from '../screens/ChecklistScreen';
 import EventScreen from '../screens/EventScreen';
 import EventsScreen from '../screens/EventsScreen';
 import NewEventScreen from '../screens/NewEventScreen';
+import HomeScreen from '../screens/HomeScreen';
 import GarageScreen from '../screens/GarageScreen';
 import HistoryScreen from '../screens/HistoryScreen';
 import LiveScreen from '../screens/LiveScreen';
@@ -26,7 +27,7 @@ import { colors } from '../theme';
 import { UserIdContext } from './session';
 
 export type RootStack = {
-  Inicio: { screen: string; params?: { invited: boolean } } | undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
+  Principal: { screen: string; params?: { invited: boolean } } | undefined; Checklist: undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
   Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string };
 };
 
@@ -57,11 +58,11 @@ function Tabs() {
       headerShadowVisible: false,
       headerTitleStyle: { fontSize: 18, fontWeight: '700' },
     })}>
+      <Tab.Screen name="Inicio" component={HomeScreen} options={{ tabBarIcon: icon('home') }} />
       <Tab.Screen name="Rodar" component={RideScreen} options={{ tabBarIcon: icon('navigation') }} />
       <Tab.Screen name="En vivo" component={LiveScreen} options={{ tabBarIcon: icon('radio') }} />
       <Tab.Screen name="Salidas" component={EventsScreen} options={{ tabBarIcon: icon('calendar') }} />
       <Tab.Screen name="Rutas" component={RoutesScreen} options={{ tabBarIcon: icon('map') }} />
-      <Tab.Screen name="Checklist" component={ChecklistScreen} options={{ tabBarIcon: icon('check-square') }} />
       <Tab.Screen name="Historial" component={HistoryScreen} options={{ tabBarIcon: icon('clock') }} />
     </Tab.Navigator>
   );
@@ -102,11 +103,12 @@ export default function RootNavigator() {
     <UserIdContext.Provider value={userId}>
       <NavigationContainer ref={navigation} theme={theme} onReady={() => {
         const id = takePendingEvent(); // se abrió desde un enlace de invitación
-        if (takePendingClub()) navigation.navigate('Inicio', { screen: 'En vivo', params: { invited: true } });
+        if (takePendingClub()) navigation.navigate('Principal', { screen: 'En vivo', params: { invited: true } });
         if (id) navigation.navigate('Salida', { id });
       }}>
         <Stack.Navigator screenOptions={{ headerShadowVisible: false, headerStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="Inicio" component={Tabs} options={{ headerShown: false }} />
+          <Stack.Screen name="Principal" component={Tabs} options={{ headerShown: false, title: 'Inicio' }} />
+          <Stack.Screen name="Checklist" component={ChecklistScreen} />
           <Stack.Screen name="Perfil" component={ProfileScreen} />
           <Stack.Screen name="Mi garaje" component={GarageScreen} />
           <Stack.Screen name="Salida" component={EventScreen} />
