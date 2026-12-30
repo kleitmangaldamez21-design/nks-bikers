@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import Feather from '@expo/vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Columns, Heading, Meter, Split, Tile } from '../components/charts';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { ago, formatDuration, formatKm } from '../lib/geo';
 import { dailyDistance, startOfDay, startOfMonth, totals } from '../lib/stats';
@@ -13,19 +15,12 @@ import { EventSummary, listEvents, when } from '../services/events';
 import { Club, loadClub, loadRiders, Rider } from '../services/live';
 import { listRides, RideSummary } from '../services/rides';
 import { getActiveRide } from '../services/tracking';
-import { colors } from '../theme';
+import { colors, WARNING_COLOR } from '../theme';
 
 type Period = 'day' | 'week' | 'month';
 const PERIODS: [Period, string][] = [['day', 'Hoy'], ['week', '7 días'], ['month', 'Mes']];
 const THRESHOLDS = [2, 5, 10];
 const THRESHOLD_KEY = 'home:lost-after-min';
-
-const Figure = ({ value, label }: { value: string; label: string }) => (
-  <View style={{ width: '50%', paddingVertical: 8 }}>
-    <Text style={[s.title, { fontSize: 22 }]}>{value}</Text>
-    <Text style={s.muted}>{label}</Text>
-  </View>
-);
 
 export default function HomeScreen() {
   const userId = useUserId();
@@ -35,7 +30,8 @@ export default function HomeScreen() {
   const [club, setClub] = useState<Club | null>(null);
   const [riders, setRiders] = useState<Rider[]>([]);
   const [next, setNext] = useState<EventSummary | null>(null);
-  const [checklist, setChecklist] = useState('');
+  const [checklist, setChecklist] = useState({ done: 0, total: 0 });
+  const [day, setDay] = useState(6);
   const [lostAfter, setLostAfter] = useState(5);
   const [error, setError] = useState('');
 
@@ -58,7 +54,7 @@ export default function HomeScreen() {
   useFocusEffect(useCallback(() => {
     listRides(userId).then((r) => setRides(r.rides)).catch((e) => setError(errorText(e)));
     listEvents().then((list) => setNext(list.find((e) => Date.parse(e.starts_at) > Date.now() - 12 * 3600_000 && e.my_going) ?? null)).catch(() => {});
-    loadChecklist(userId).then((l) => setChecklist(`${l.items.filter((i) => i.done).length} de ${l.items.length}`)).catch(() => {});
+    loadChecklist(userId).then((l) => setChecklist({ done: l.items.filter((i) => i.done).length, total: l.items.length })).catch(() => {});
     loadGroup();
     const timer = setInterval(loadGroup, 15000);
     return () => clearInterval(timer);
@@ -73,7 +69,6 @@ export default function HomeScreen() {
   const from = period === 'day' ? startOfDay(now) : period === 'week' ? startOfDay(now, 6) : startOfMonth(now);
   const mine = totals(rides ?? [], from);
   const days = dailyDistance(rides ?? [], now);
-  const max = Math.max(1, ...days.map((d) => d.distance_m));
   const thisMonth = totals(rides ?? [], startOfMonth(now)).distance_m;
   const lastMonth = totals(rides ?? [], startOfMonth(now, 1), startOfMonth(now)).distance_m;
 
@@ -84,6 +79,15 @@ export default function HomeScreen() {
   const stopped = riding.filter((r) => (r.speed_kmh ?? 0) < 3);
   const lost = located.filter((r) => minutes(r) >= lostAfter);
   const name = (r: Rider) => r.display_name || 'Sin nombre';
+  const others = riders.length - located.length;
+  const status = (r: Rider) => !r.updated_at ? { color: colors.border, text: 'sin compartir' }
+    : minutes(r) >= lostAfter ? { color: colors.danger, text: `sin señal · ${ago(r.updated_at)}` }
+      : (r.speed_kmh ?? 0) < 3 ? { color: WARNING_COLOR, text: 'detenido' }
+        : { color: colors.success, text: `en ruta · ${Math.round(r.speed_kmh ?? 0)} km/h` };
+  const kmText = (m: number) => (m ? (m / 1000).toFixed(m < 9950 ? 1 : 0) : '0');
+  const monthMax = Math.max(1, thisMonth, lastMonth);
+  const speedMax = Math.max(1, mine.max_speed_kmh, mine.avg_speed_kmh);
+  const startsAt = next ? new Date(next.starts_at) : null;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
@@ -91,53 +95,71 @@ export default function HomeScreen() {
       <Notice text={error} />
 
       <Card>
-        <Text style={s.title}>Mi actividad</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Heading icon="activity" title="Mi actividad" />
+        <View style={{ flexDirection: 'row', backgroundColor: colors.soft, borderRadius: 22, padding: 4 }}>
           {PERIODS.map(([key, label]) => (
-            <View key={key} style={{ flex: 1 }}>
-              <Button title={label} variant={period === key ? 'primary' : 'ghost'} onPress={() => setPeriod(key)} />
-            </View>
+            <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: period === key }} onPress={() => setPeriod(key)}
+              style={{ flex: 1, paddingVertical: 8, borderRadius: 18, alignItems: 'center', backgroundColor: period === key ? colors.ink : 'transparent' }}>
+              <Text style={{ fontWeight: '600', color: period === key ? colors.inkText : colors.muted }}>{label}</Text>
+            </Pressable>
           ))}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          <Figure value={formatKm(mine.distance_m)} label="distancia" />
-          <Figure value={String(mine.count)} label={mine.count === 1 ? 'recorrido' : 'recorridos'} />
-          <Figure value={formatDuration(mine.moving_s)} label="en movimiento" />
-          <Figure value={formatDuration(mine.stopped_s)} label="detenido o sin señal" />
-          <Figure value={`${Math.round(mine.avg_speed_kmh)} km/h`} label="velocidad promedio" />
-          <Figure value={`${Math.round(mine.max_speed_kmh)} km/h`} label="velocidad máxima" />
-          <Figure value={formatKm(mine.longest_m)} label="recorrido más largo" />
+        <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+          <Text style={{ color: colors.text, fontSize: 48, fontWeight: '800', letterSpacing: -1.5 }}>{formatKm(mine.distance_m)}</Text>
+          <Text style={s.muted}>distancia recorrida</Text>
         </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Tile icon="flag" value={String(mine.count)} label={mine.count === 1 ? 'recorrido' : 'recorridos'} />
+          <Tile icon="trending-up" value={formatKm(mine.longest_m)} label="el más largo" />
+        </View>
+        <Text style={[s.muted, { marginTop: 4 }]}>Tiempo</Text>
+        <Split segments={[
+          { label: 'en movimiento', value: mine.moving_s, text: formatDuration(mine.moving_s), color: colors.primary, icon: 'navigation' },
+          { label: 'detenido o sin señal', value: mine.stopped_s, text: formatDuration(mine.stopped_s), color: colors.muted, icon: 'pause' },
+        ]} />
+        <Text style={[s.muted, { marginTop: 4 }]}>Velocidad</Text>
+        <Meter label="Promedio" value={`${Math.round(mine.avg_speed_kmh)} km/h`} part={mine.avg_speed_kmh / speedMax} />
+        <Meter label="Máxima" value={`${Math.round(mine.max_speed_kmh)} km/h`} part={mine.max_speed_kmh / speedMax} />
       </Card>
 
       <Card>
-        <Text style={s.muted}>Kilómetros de los últimos 7 días</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 120, gap: 6 }}>
-          {days.map((d) => (
-            <View key={d.date.getTime()} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}
-              accessibilityLabel={`${d.date.toLocaleDateString('es')}: ${formatKm(d.distance_m)}`}>
-              <Text style={[s.muted, { fontSize: 10 }]}>{d.distance_m ? (d.distance_m / 1000).toFixed(d.distance_m < 9950 ? 1 : 0) : ''}</Text>
-              <View style={{ width: '100%', borderRadius: 4, height: Math.max(3, (d.distance_m / max) * 80), backgroundColor: d.distance_m ? colors.primary : colors.soft }} />
-              <Text style={[s.muted, { fontSize: 10 }]}>{d.date.toLocaleDateString('es', { weekday: 'short' })}</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={s.muted}>Este mes {formatKm(thisMonth)} · mes anterior {formatKm(lastMonth)}</Text>
+        <Heading icon="bar-chart-2" title="Kilómetros" />
+        <Text style={s.muted}>Últimos 7 días · toca una columna</Text>
+        <Columns selected={day} onSelect={setDay} data={days.map((d) => ({
+          label: d.date.toLocaleDateString('es', { weekday: 'short' }).replace('.', ''),
+          full: d.date.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
+          value: d.distance_m, text: kmText(d.distance_m),
+        }))} />
+        <Meter label="Este mes" value={formatKm(thisMonth)} part={thisMonth / monthMax} />
+        <Meter label="Mes anterior" value={formatKm(lastMonth)} part={lastMonth / monthMax} color={colors.muted} />
         {rides?.length === 0 && <Text style={s.muted}>Graba tu primer recorrido para ver tus estadísticas.</Text>}
       </Card>
 
       <Card>
-        <Text style={s.title}>Mi club ahora</Text>
+        <Heading icon="users" title="Mi club ahora" />
         {!club ? <Text style={s.muted}>Aún no estás en un club.</Text> : (
           <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              <Figure value={String(riders.length + 1)} label="miembros" />
-              <Figure value={String(riding.length)} label="en ruta compartiendo" />
-              <Figure value={String(stopped.length)} label="detenidos" />
-              <Figure value={String(lost.length)} label="sin señal" />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Tile icon="users" value={String(riders.length + 1)} label="miembros" />
+              <Tile icon="radio" value={String(riding.length)} label="en ruta compartiendo" />
             </View>
-            {lost.map((r) => <Text key={r.user_id} style={{ color: colors.danger }}>Sin señal: {name(r)} · {ago(r.updated_at!)}</Text>)}
-            {stopped.map((r) => <Text key={r.user_id} style={s.text}>Detenido: {name(r)}</Text>)}
+            <Split segments={[
+              { label: 'en movimiento', value: riding.length - stopped.length, text: String(riding.length - stopped.length), color: colors.success, icon: 'navigation' },
+              { label: 'detenidos', value: stopped.length, text: String(stopped.length), color: WARNING_COLOR, icon: 'pause-circle' },
+              { label: 'sin señal', value: lost.length, text: String(lost.length), color: colors.danger, icon: 'wifi-off' },
+              { label: 'sin compartir', value: others, text: String(others), color: colors.border, icon: 'eye-off' },
+            ]} />
+            {riders.map((r) => (
+              <View key={r.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 3, borderColor: status(r).color, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>{name(r).charAt(0).toUpperCase()}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.text}>{name(r)}</Text>
+                  <Text style={s.muted}>{status(r).text}</Text>
+                </View>
+              </View>
+            ))}
             <Text style={s.muted}>Avisar “sin señal” después de:</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {THRESHOLDS.map((m) => (
@@ -152,12 +174,31 @@ export default function HomeScreen() {
       </Card>
 
       <Pressable accessibilityRole="button" onPress={() => (next ? nav.navigate('Salida', { id: next.id }) : nav.navigate('Salidas'))}>
-        <Card>
-          <Text style={s.muted}>Próxima salida</Text>
-          <Text style={s.text}>{next ? `${next.title} · ${when(next.starts_at)}` : 'No tienes salidas confirmadas. Toca para ver o crear.'}</Text>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: startsAt ? colors.primary : colors.soft, alignItems: 'center', justifyContent: 'center' }}>
+            {startsAt ? (
+              <>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 20 }}>{startsAt.getDate()}</Text>
+                <Text style={{ color: '#fff', fontSize: 11 }}>{startsAt.toLocaleDateString('es', { month: 'short' }).replace('.', '')}</Text>
+              </>
+            ) : <Feather name="calendar" size={22} color={colors.muted} />}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.muted}>Próxima salida</Text>
+            <Text style={s.text}>{next ? `${next.title} · ${when(next.starts_at)}` : 'No tienes salidas confirmadas. Toca para ver o crear.'}</Text>
+          </View>
+          <Feather name="chevron-right" size={20} color={colors.muted} />
         </Card>
       </Pressable>
-      <Button variant="ghost" title={`Checklist antes de salir${checklist ? ` · ${checklist}` : ''}`} onPress={() => nav.navigate('Checklist')} />
+
+      <Pressable accessibilityRole="button" accessibilityLabel="Checklist antes de salir" onPress={() => nav.navigate('Checklist')}>
+        <Card>
+          <Heading icon="check-square" title="Checklist antes de salir" />
+          <Meter label={checklist.total && checklist.done === checklist.total ? 'Listo para rodar' : 'Revisado'} value={`${checklist.done} de ${checklist.total}`}
+            part={checklist.total ? checklist.done / checklist.total : 0}
+            color={checklist.total && checklist.done === checklist.total ? colors.success : colors.primary} />
+        </Card>
+      </Pressable>
     </ScrollView>
   );
 }
