@@ -17,7 +17,7 @@ import { ActiveRide, getActivePoints, getActiveRide, resumeTracking, rideSeconds
 
 const Stat = ({ value, label }: { value: string; label: string }) => (
   <View style={{ alignItems: 'center', flex: 1 }}>
-    <Text style={[s.title, { fontSize: 26 }]}>{value}</Text>
+    <Text style={[s.title, { fontSize: 22 }]} numberOfLines={1}>{value}</Text>
     <Text style={s.muted}>{label}</Text>
   </View>
 );
@@ -128,7 +128,11 @@ export default function RideScreen() {
   const eta = guide && progress
     ? etaSeconds(points, progress.left_m, guide.distance_m / guide.duration_s, ride?.pauses)
     : null;
-  const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // Formato corto ("6:32 pm") para que la hora quepa en una línea.
+  const clock = (ms: number) => {
+    const d = new Date(ms);
+    return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+  };
 
   return (
     <View style={s.screen}>
