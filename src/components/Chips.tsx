@@ -9,7 +9,7 @@ export default function Chips<T extends string | number>({ options, value, onCha
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {options.map(([key, label]) => (
         <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: value === key }} onPress={() => onChange(key)}
-          style={{ flexGrow: 1, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, alignItems: 'center', backgroundColor: value === key ? colors.ink : colors.soft }}>
+          style={{ flexGrow: 1, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 18, alignItems: 'center', backgroundColor: value === key ? colors.ink : colors.soft }}>
           <Text style={{ fontWeight: '600', color: value === key ? colors.inkText : colors.text }}>{label}</Text>
         </Pressable>
       ))}

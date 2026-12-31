@@ -155,7 +155,7 @@ export default function HomeScreen() {
       <Pressable accessibilityRole="button" accessibilityLabel="Comunidad" onPress={() => nav.navigate('Comunidad')}>
         <Card>
           <Heading icon="globe" title="Comunidad" />
-          <Text style={s.muted}>Clasificación del club, rutas compartidas, lugares recomendados y fotos.</Text>
+          <Text style={s.muted}>Muro del club, clasificación, rutas, lugares y fotos.</Text>
         </Card>
       </Pressable>
 

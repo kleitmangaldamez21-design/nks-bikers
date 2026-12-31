@@ -15,18 +15,20 @@ async function shrink(file: File): Promise<Blob> {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo leer la foto.'))), 'image/jpeg', 0.82));
 }
 
-export default function PhotoPicker({ disabled, onPick }: { disabled?: boolean; onPick: (photos: Blob[]) => void }) {
+export default function PhotoPicker({ disabled, onPick, title = 'Agregar fotos', single }: {
+  disabled?: boolean; onPick: (photos: Blob[]) => void; title?: string; single?: boolean;
+}) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <input ref={input} type="file" accept="image/*" multiple hidden onChange={async (e) => {
+      <input ref={input} type="file" accept="image/*" multiple={!single} hidden onChange={async (e) => {
         const files = Array.from(e.target.files ?? []).slice(0, 10);
         e.target.value = '';
         // Las que el navegador no pueda abrir se omiten.
         const results = await Promise.allSettled(files.map(shrink));
         onPick(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])));
       }} />
-      <Button variant="ghost" title="Agregar fotos" disabled={disabled} onPress={() => input.current?.click()} />
+      <Button variant="ghost" title={title} disabled={disabled} onPress={() => input.current?.click()} />
     </>
   );
 }

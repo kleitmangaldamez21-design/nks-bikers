@@ -32,7 +32,9 @@ Retos del mes (meta de kilómetros a elegir), logros permanentes y rutas complet
 
 ### Comunidad
 
-Operativo en la web, pendiente de prueba con usuarios reales. Requiere `0010_community.sql`.
+Operativo en la web, pendiente de prueba con usuarios reales. Requiere `0010_community.sql` y `0011_feed.sql`.
+
+- Muro del club: publicaciones con texto y una foto, más las rutas y lugares que compartan los miembros, de lo más reciente a lo más antiguo, con la última destacada. Reacciones (me encanta, me gusta, fue divertido, que se repita) y comentarios, visibles solo dentro del club. Sin notificaciones. Quien creó el club puede borrar publicaciones y comentarios. Si se cierra un club, los archivos de fotos de otros miembros quedan inaccesibles en Storage hasta borrarlos a mano.
 
 - Clasificación mensual del club, voluntaria y recíproca: solo la ve quien participa. Usa los kilómetros que sube cada app, sin validación contra trampas.
 - Rutas compartidas (sin los primeros y últimos 400 m), calificadas en paisaje, carretera y dificultad, y copiables a tus rutas.
@@ -81,6 +83,8 @@ scripts/logo.py      genera el logo
 | event_ratings | calificaciones de salidas |
 | shared_routes, shared_route_ratings | rutas publicadas y sus calificaciones |
 | places, place_likes | lugares recomendados |
+| club_posts, reactions, comments | muro del club |
+| Storage `post-photos` | fotos del muro (privado) |
 | content_flags | denuncias |
 | Storage `event-photos` | fotos de salidas (privado) |
 | routes | rutas guardadas: nombre, distancia, duración, línea |
@@ -101,7 +105,7 @@ Cada usuario solo accede a sus filas. La ubicación en vivo se lee con `club_rid
 Requisitos: Node 22, cuenta en supabase.com, clave gratuita en openrouteservice.org y cuenta en expo.dev.
 
 1. `npm install`
-2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql`, `0009_road_reports.sql` y `0010_community.sql`.
+2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql`, `0009_road_reports.sql`, `0010_community.sql` y `0011_feed.sql`.
 3. Publica la función de rutas:
    ```
    npx supabase login

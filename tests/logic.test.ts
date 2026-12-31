@@ -10,6 +10,7 @@ import { relevant, Report } from '../src/lib/hazards';
 import { achievements, completedRoute, monthChallenges, reached } from '../src/lib/achievements';
 import { uuid } from '../src/lib/id';
 import { lineLength, shareable } from '../src/lib/community';
+import { applyReaction } from '../src/lib/feed';
 import { dailyDistance, startOfDay, startOfMonth, totals } from '../src/lib/stats';
 
 // 0.001° de latitud ≈ 111 m
@@ -205,4 +206,10 @@ test('una ruta compartida oculta los extremos', () => {
   assert.ok(Math.abs(lineLength(cut) - 2112) < 120);
   assert.equal(shareable(line.slice(0, 12)), null); // muy corta tras recortar
   assert.equal(shareable([...line, ...[...line].reverse()])![0][1] > 13.703, true); // ida y vuelta
+});
+
+test('cambiar de reacción ajusta los conteos', () => {
+  assert.deepEqual(applyReaction({ love: 2 }, null, 'love'), { love: 3 });
+  assert.deepEqual(applyReaction({ love: 3, fun: 1 }, 'love', 'fun'), { love: 2, fun: 2 });
+  assert.deepEqual(applyReaction({ fun: 1 }, 'fun', null), { fun: 0 });
 });
