@@ -22,6 +22,11 @@ y una comunidad abierta.
 
 Operativo en la web, pendiente de prueba en campo: ubicación del grupo de una salida, líder y cierre, semáforo (en ruta, detenido, SOS, sin señal), check-in, avisos de separación y señal perdida, batería, punto de reagrupamiento y confirmación de llegada o retiro. Límites: los avisos solo llegan con la app abierta; la batería no está disponible en iPhone; no guarda el historial del grupo (sin repetición de la rodada).
 
+### Clima y reportes de carretera
+
+- Clima: pronóstico de [MET Norway](https://api.met.no/) (CC BY 4.0, uso comercial permitido citando la fuente, sin clave). Con mucho tráfico, sus condiciones piden pasar las consultas por un proxy con caché.
+- Reportes: bache, accidente, vía cerrada, obstáculo o inundación. Caducan solos, se confirman o descartan entre usuarios y no muestran autor. No tienen moderación manual.
+
 ## Arquitectura
 
 ```
@@ -80,7 +85,7 @@ Cada usuario solo accede a sus filas. La ubicación en vivo se lee con `club_rid
 Requisitos: Node 22, cuenta en supabase.com, clave gratuita en openrouteservice.org y cuenta en expo.dev.
 
 1. `npm install`
-2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql` y `0008_ride_mode.sql`.
+2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql` y `0009_road_reports.sql`.
 3. Publica la función de rutas:
    ```
    npx supabase login

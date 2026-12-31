@@ -3,6 +3,8 @@ import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import BikeMap from '../components/BikeMap';
+import { HazardList, hazardPins, useHazards } from '../components/Hazards';
+import WeatherCard, { routeWeather } from '../components/WeatherCard';
 import PlacePicker, { Spot } from '../components/PlacePicker';
 import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
@@ -106,7 +108,10 @@ export default function RoutesScreen() {
     setNotice(path ? 'Parada agregada. Toca "Calcular ruta".' : 'Parada agregada. Falta elegir salida y llegada.');
   };
 
+  const road = useHazards(start?.lngLat ?? null, route?.coordinates ?? null);
+
   const pins = [
+    ...(route ? hazardPins(road.reports) : []),
     ...pois,
     ...(start ? [{ id: 'start', name: `Salida: ${start.name}`, lngLat: start.lngLat, color: START_COLOR }] : []),
     ...(end ? [{ id: 'end', name: `Llegada: ${end.name}`, lngLat: end.lngLat, color: END_COLOR }] : []),
@@ -121,6 +126,9 @@ export default function RoutesScreen() {
         <PlacePicker label="Punto de salida" color={START_COLOR} value={start} onChange={chooseStart} near={end?.lngLat} />
         <PlacePicker label="Punto de llegada" color={END_COLOR} value={end} onChange={chooseEnd} near={start?.lngLat} />
         {route && <Text style={s.title}>{formatKm(route.distance_m)} · {formatDuration(route.duration_s)}</Text>}
+        {route && <WeatherCard title="Clima si sales ahora" points={routeWeather(route.coordinates, Date.now(), route.duration_s)} />}
+        {route && road.hazards.length > 0 && <Text style={s.muted}>Reportes en tu ruta</Text>}
+        {route && <HazardList hazards={road.hazards} onChange={road.reload} />}
         {!route && path && <Button title="Calcular ruta" loading={busy} onPress={() => calculate(path)} />}
         <Notice text={error} />
         <Button variant={marking ? 'primary' : 'ghost'} title={marking ? 'Terminar de marcar' : 'Marcar puntos en el mapa'}

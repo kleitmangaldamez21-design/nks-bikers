@@ -4,6 +4,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, Text, View } from 'react-native';
 import BikeMap from '../components/BikeMap';
+import { HazardList, hazardPins, useHazards } from '../components/Hazards';
+import WeatherCard, { routeWeather } from '../components/WeatherCard';
 import EventMemories from '../components/EventMemories';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
@@ -32,6 +34,8 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
     setBusy(false);
   }
 
+  const road = useHazards(event ? [event.meet_lon, event.meet_lat] : null, event?.route ?? null);
+
   if (!event) return <View style={[s.screen, s.content]}><Notice text={error || 'Cargando…'} tone={error ? 'danger' : 'muted'} /></View>;
 
   const summary = event.distance_m != null && event.duration_s != null
@@ -46,11 +50,19 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
     navigation.popTo('Principal', { screen: 'Rodar' });
   });
 
+  // El clima es el de la hora de salida; los reportes solo sirven para salidas cercanas.
+  const startsIn = Date.parse(event.starts_at) - Date.now();
+  const soon = startsIn < 48 * 3600_000 && startsIn > -18 * 3600_000;
+  const weather = startsIn < -18 * 3600_000 ? [] : event.route
+    ? routeWeather(event.route, Date.parse(event.starts_at), event.duration_s ?? 0)
+    : [{ label: event.meet_name, lat: event.meet_lat, lon: event.meet_lon, at: Date.parse(event.starts_at) }];
+
   return (
     <View style={s.screen}>
       <View style={{ height: '35%' }}>
         <BikeMap guide={event.route ?? undefined}
           pois={[
+            ...(soon ? hazardPins(road.reports) : []),
             { id: 'start', name: `Salida: ${event.meet_name}`, lngLat: [event.meet_lon, event.meet_lat], color: START_COLOR },
             ...(event.dest_lat != null && event.dest_lon != null
               ? [{ id: 'end', name: `Llegada: ${event.dest_name}`, lngLat: [event.dest_lon, event.dest_lat] as [number, number], color: END_COLOR }]
@@ -67,6 +79,9 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
         {!!summary && <Text style={s.muted}>{summary}</Text>}
         {!!event.notes && <Text style={s.text}>{event.notes}</Text>}
         <Notice text={error} />
+        {weather.length > 0 && <WeatherCard title="Clima a la hora de la salida" points={weather} />}
+        {soon && road.hazards.length > 0 && <Text style={s.muted}>Reportes en el camino</Text>}
+        {soon && <HazardList hazards={road.hazards} onChange={road.reload} />}
         {!event.is_owner && (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>

@@ -3,8 +3,10 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { Pressable, ScrollView, Text, Vibration, View } from 'react-native';
 import BikeMap from '../components/BikeMap';
+import { HazardList, hazardPins, useHazards } from '../components/Hazards';
 import PlacePicker from '../components/PlacePicker';
 import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
+import WeatherCard from '../components/WeatherCard';
 import { confirm } from '../lib/confirm';
 import { alongLine, formatKm } from '../lib/geo';
 import { CheckIn, GroupRider, Light, light, meters, rideAlerts } from '../lib/group';
@@ -99,6 +101,10 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
     }),
   );
 
+  const self = state?.riders.find((r) => r.user_id === userId);
+  const at: [number, number] | null = self?.lat != null && self.lon != null ? [self.lon, self.lat] : null;
+  const road = useHazards(at, state?.route ?? null);
+
   const report = (status: CheckIn) => run(async () => {
     await group.checkIn(userId, id, status);
     if (status !== 'help') return setSos('');
@@ -172,6 +178,7 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
         <BikeMap
           guide={state.route ?? []}
           pois={[
+            ...hazardPins(road.reports),
             ...lit.filter((x) => x.r.lat !== null).map((x) => ({
               id: x.r.user_id, name: `${x.r.name || 'Motociclista'} · ${LIGHTS[x.l].text}`,
               lngLat: [x.r.lon!, x.r.lat!] as [number, number], color: LIGHTS[x.l].color,
@@ -197,6 +204,12 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
             <Text style={s.text}>{a.level === 'danger' ? '🔴 ' : '⚠️ '}{a.text}</Text>
           </Pressable>
         ))}
+
+        <HazardList hazards={road.hazards} onChange={road.reload} alert={active} />
+        {mine && <WeatherCard title="Clima cercano" onlyWarnings points={[
+          { label: 'Ahora', lat: mine.lat, lon: mine.lon },
+          { label: 'En 2 horas', lat: mine.lat, lon: mine.lon, at: Date.now() + 2 * 3600_000 },
+        ]} />}
 
         {state.regroup && (
           <Card style={{ borderColor: colors.primary, borderWidth: 2 }}>

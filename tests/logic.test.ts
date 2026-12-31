@@ -5,6 +5,8 @@ import { kmLeft, serviceTone } from '../src/lib/garage';
 import { parsePois, poiQuery, sample } from '../src/lib/poi';
 import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversine, rideStats, simplify, TrackPoint } from '../src/lib/geo';
 import { GroupRider, light, rideAlerts, separated } from '../src/lib/group';
+import { conditionsAt } from '../src/lib/weather';
+import { relevant, Report } from '../src/lib/hazards';
 import { uuid } from '../src/lib/id';
 import { dailyDistance, startOfDay, startOfMonth, totals } from '../src/lib/stats';
 
@@ -143,4 +145,31 @@ test('avisos: SOS primero, sin señal, batería y retiro', () => {
     { me: 'yo', gapM: 1000, lostAfterS: 120, leaderId: null });
   assert.deepEqual(list.map((a) => a.key).sort(), ['battery:yo', 'left:d', 'lost:b', 'sos:c']);
   assert.equal(list[0].level, 'danger');
+});
+
+const entry = (hour: number, code: string, rain: number, wind = 2) => ({
+  time: new Date(Date.UTC(2026, 0, 1, hour)).toISOString(),
+  data: { instant: { details: { air_temperature: 28, wind_speed: wind } },
+    next_1_hours: { summary: { symbol_code: code }, details: { precipitation_amount: rain } } },
+});
+
+test('clima: elige la hora correcta y avisa lo peligroso', () => {
+  const series = [entry(10, 'clearsky_day', 0), entry(11, 'heavyrainandthunder', 6, 15)];
+  assert.deepEqual(conditionsAt(series, Date.UTC(2026, 0, 1, 10, 30))!.warnings, []);
+  const storm = conditionsAt(series, Date.UTC(2026, 0, 1, 11, 10))!;
+  assert.equal(storm.severe, true);
+  assert.deepEqual(storm.warnings, ['Riesgo de tormenta eléctrica', 'Lluvia fuerte', 'Viento muy fuerte']);
+  assert.equal(conditionsAt(series, Date.UTC(2026, 0, 3)), null);
+});
+
+const report = (id: string, lat: number, lon = -89.2): Report => ({
+  id, kind: 'pothole', lat, lon, note: '', age_s: 1, confirmations: 0, mine: false, my_vote: null,
+});
+
+test('reportes: en ruta solo los que faltan por pasar', () => {
+  const line: [number, number][] = [[-89.2, 13.7], [-89.2, 13.8]];
+  const list = [report('atras', 13.72), report('adelante', 13.77), report('lejos', 13.76, -89.25)];
+  assert.deepEqual(relevant(list, [-89.2, 13.74], line).map((h) => h.id), ['adelante']);
+  assert.deepEqual(relevant(list, null, line).map((h) => h.id).sort(), ['adelante', 'atras']);
+  assert.deepEqual(relevant(list, [-89.2, 13.721], null).map((h) => h.id), ['atras']);
 });

@@ -6,6 +6,9 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStack } from '../navigation';
 import BikeMap from '../components/BikeMap';
+import { HazardList, hazardPins, useHazards } from '../components/Hazards';
+import ReportForm from '../components/ReportForm';
+import WeatherCard from '../components/WeatherCard';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
 import { alongLine, etaSeconds, formatDuration, formatKm, rideStats, TrackPoint } from '../lib/geo';
@@ -37,6 +40,8 @@ export default function RideScreen() {
   const [guide, setGuide] = useState<SavedRoute | null>(null);
   const [picking, setPicking] = useState(false);
   const [groupRide, setGroupRide] = useState<string | null>(null);
+  const [here, setHere] = useState<[number, number] | null>(null);
+  const [reporting, setReporting] = useState(false);
   const [sos, setSos] = useState<{ url: string; contact: string; text: string } | null>(null);
 
   useFocusEffect(useCallback(() => { activeGroupRide(userId).then(setGroupRide); }, [userId]));
@@ -130,6 +135,18 @@ export default function RideScreen() {
     setSos({ url: whatsappLink(text, contact), contact, text });
   });
 
+  // Posición para reportes y clima cuando no se está grabando (sin pedir permiso nuevo).
+  useFocusEffect(useCallback(() => {
+    Location.getForegroundPermissionsAsync().then(async ({ granted }) => {
+      if (!granted) return;
+      const { coords } = await Location.getCurrentPositionAsync({});
+      setHere([coords.longitude, coords.latitude]);
+    }).catch(() => {});
+  }, []));
+  const tail = points[points.length - 1];
+  const position: [number, number] | null = tail ? [tail[1], tail[0]] : here;
+  const { reports, hazards, reload } = useHazards(position, guide?.geometry ?? null);
+
   const stats = rideStats(points, ride?.pauses);
   const speed = points.length && !ride?.pausedAt ? Math.max(0, points[points.length - 1][3]) * 3.6 : 0;
 
@@ -144,17 +161,35 @@ export default function RideScreen() {
     return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`;
   };
 
+  // Rodando van arriba, a la vista; detenido, debajo del botón para iniciar.
+  const road = (
+    <>
+      <HazardList hazards={hazards} onChange={reload} alert={!!ride} />
+      {position && <WeatherCard title="Clima cercano" onlyWarnings points={[
+        { label: 'Ahora', lat: position[1], lon: position[0] },
+        { label: 'En 2 horas', lat: position[1], lon: position[0], at: Date.now() + 2 * 3600_000 },
+      ]} />}
+    </>
+  );
+
   return (
     <View style={s.screen}>
       <View style={{ flex: 1 }}>
-        <BikeMap follow showUser={!!ride} line={points.map((p) => [p[1], p[0]])} guide={guide?.geometry} />
+        <BikeMap follow showUser={!!ride} line={points.map((p) => [p[1], p[0]])} guide={guide?.geometry} pois={hazardPins(reports)} />
         <Pressable accessibilityRole="button" accessibilityLabel="SOS: enviar mi ubicación" onPress={prepareSos} disabled={busy}
           style={({ pressed }) => [st.sos, pressed && { opacity: 0.7 }]}>
           <Text style={st.sosText}>SOS</Text>
         </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Reportar en la carretera" onPress={() => { setInfo(''); setReporting(true); }}
+          style={({ pressed }) => [st.sos, st.report, pressed && { opacity: 0.7 }]}>
+          <Text style={{ fontSize: 24 }}>⚠️</Text>
+        </Pressable>
       </View>
       <ScrollView style={{ flexGrow: 0, maxHeight: '55%' }} contentContainerStyle={s.content}>
         {groupRide && <Button title="🏍️ Modo rodada activo: ver grupo" onPress={() => nav.navigate('Rodada', { id: groupRide })} />}
+        {reporting && <ReportForm moving={!!ride && !ride.pausedAt && speed > 10}
+          onDone={(sent) => { setReporting(false); if (sent) { setInfo('Reporte enviado. Gracias por avisar.'); reload(); } }} />}
+        {ride && road}
         {sos && (
           <Card>
             <Text style={s.text}>{sos.text}</Text>
@@ -210,6 +245,7 @@ export default function RideScreen() {
             <View style={{ flex: 1 }}><Button title="Finalizar" variant="danger" onPress={stop} loading={busy} /></View>
           </View>
         ) : <Button title="Iniciar recorrido" onPress={start} loading={busy} />}
+        {!ride && road}
         <Text style={s.muted}>No manipules el teléfono mientras conduces.</Text>
       </ScrollView>
     </View>
@@ -218,5 +254,6 @@ export default function RideScreen() {
 
 const st = StyleSheet.create({
   sos: { position: 'absolute', right: 12, top: 12, width: 56, height: 56, borderRadius: 28, backgroundColor: '#C42B1C', borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  report: { top: 80, backgroundColor: '#fff', borderColor: '#B26A00' },
   sosText: { color: '#fff', fontWeight: '800', fontSize: 15 },
 });
