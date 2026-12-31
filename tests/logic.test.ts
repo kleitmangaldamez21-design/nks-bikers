@@ -7,6 +7,7 @@ import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversi
 import { GroupRider, light, rideAlerts, separated } from '../src/lib/group';
 import { conditionsAt } from '../src/lib/weather';
 import { relevant, Report } from '../src/lib/hazards';
+import { achievements, completedRoute, monthChallenges, reached } from '../src/lib/achievements';
 import { uuid } from '../src/lib/id';
 import { dailyDistance, startOfDay, startOfMonth, totals } from '../src/lib/stats';
 
@@ -172,4 +173,24 @@ test('reportes: en ruta solo los que faltan por pasar', () => {
   assert.deepEqual(relevant(list, [-89.2, 13.74], line).map((h) => h.id), ['adelante']);
   assert.deepEqual(relevant(list, null, line).map((h) => h.id).sort(), ['adelante', 'atras']);
   assert.deepEqual(relevant(list, [-89.2, 13.721], null).map((h) => h.id), ['atras']);
+});
+
+const past = (day: number, km: number) => ({
+  started_at: new Date(2026, 4, day, 10).toISOString(), ended_at: new Date(2026, 4, day, 12).toISOString(),
+  distance_m: km * 1000, moving_s: 3600, max_speed_kmh: 80,
+});
+
+test('retos y logros desde recorridos', () => {
+  const rides = [past(2, 60), past(2, 20), past(5, 30)];
+  const month = monthChallenges(rides, new Date(2026, 4, 20), 100);
+  assert.deepEqual(month.map((g) => [g.value, reached(g)]), [[100, true], [2, false], [50, true]]);
+  assert.equal(monthChallenges(rides, new Date(2026, 5, 1), 100)[0].value, 0);
+  assert.deepEqual(achievements(rides, 0).filter(reached).map((g) => g.id), ['first', 'km-100', 'long-50']);
+});
+
+test('ruta completada solo si se recorre casi entera', () => {
+  const route: [number, number][] = [[-89.2, 13.7], [-89.2, 13.8]];
+  const track = (until: number) => Array.from({ length: 101 }, (_, i) => [13.7 + (until * i) / 100, -89.2, i, 0, 0] as never);
+  assert.equal(completedRoute(track(0.1), route), true);
+  assert.equal(completedRoute(track(0.05), route), false);
 });

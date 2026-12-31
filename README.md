@@ -27,6 +27,10 @@ Operativo en la web, pendiente de prueba en campo: ubicación del grupo de una s
 - Clima: pronóstico de [MET Norway](https://api.met.no/) (CC BY 4.0, uso comercial permitido citando la fuente, sin clave). Con mucho tráfico, sus condiciones piden pasar las consultas por un proxy con caché.
 - Reportes: bache, accidente, vía cerrada, obstáculo o inundación. Caducan solos, se confirman o descartan entre usuarios y no muestran autor. No tienen moderación manual.
 
+### Retos y logros
+
+Retos del mes (meta de kilómetros a elegir), logros permanentes y rutas completadas, calculados de los recorridos propios; no requiere SQL. La meta elegida y las rutas ya revisadas se guardan en el dispositivo. No premia la velocidad.
+
 ## Arquitectura
 
 ```

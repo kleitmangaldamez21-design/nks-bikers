@@ -15,6 +15,7 @@ import EventScreen from '../screens/EventScreen';
 import EventsScreen from '../screens/EventsScreen';
 import NewEventScreen from '../screens/NewEventScreen';
 import HomeScreen from '../screens/HomeScreen';
+import AchievementsScreen from '../screens/AchievementsScreen';
 import GroupRideScreen from '../screens/GroupRideScreen';
 import { resumeGroupRide, stopLoop } from '../services/groupRide';
 import GarageScreen from '../screens/GarageScreen';
@@ -30,7 +31,7 @@ import { UserIdContext } from './session';
 
 export type RootStack = {
   Principal: { screen: string; params?: { invited: boolean } } | undefined; Checklist: undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
-  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string }; Rodada: { id: string };
+  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string }; Rodada: { id: string }; Retos: undefined;
 };
 
 const navigation = createNavigationContainerRef<RootStack>();
@@ -119,6 +120,7 @@ export default function RootNavigator() {
           <Stack.Screen name="Mi garaje" component={GarageScreen} />
           <Stack.Screen name="Salida" component={EventScreen} />
           <Stack.Screen name="Rodada" component={GroupRideScreen} options={{ title: 'Modo rodada' }} />
+          <Stack.Screen name="Retos" component={AchievementsScreen} options={{ title: 'Retos y logros' }} />
           <Stack.Screen name="Nueva salida" component={NewEventScreen} />
           <Stack.Screen name="Recorrido" component={RideDetailScreen} />
         </Stack.Navigator>

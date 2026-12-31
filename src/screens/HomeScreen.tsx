@@ -11,6 +11,8 @@ import { dailyDistance, startOfDay, startOfMonth, totals } from '../lib/stats';
 import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
 import { loadChecklist } from '../services/checklist';
+import { MONTH_TARGETS } from '../lib/achievements';
+import { targetKey } from './AchievementsScreen';
 import { activeGroupRide } from '../services/groupRide';
 import { EventSummary, listEvents, when } from '../services/events';
 import { Club, loadClub, loadRiders, Rider } from '../services/live';
@@ -33,6 +35,7 @@ export default function HomeScreen() {
   const [next, setNext] = useState<EventSummary | null>(null);
   const [checklist, setChecklist] = useState({ done: 0, total: 0 });
   const [day, setDay] = useState(6);
+  const [monthTarget, setMonthTarget] = useState<number>(MONTH_TARGETS[0]);
   const [groupRide, setGroupRide] = useState<string | null>(null);
   const [lostAfter, setLostAfter] = useState(5);
   const [error, setError] = useState('');
@@ -58,6 +61,7 @@ export default function HomeScreen() {
     listEvents().then((list) => setNext(list.find((e) => Date.parse(e.starts_at) > Date.now() - 12 * 3600_000 && e.my_going) ?? null)).catch(() => {});
     loadChecklist(userId).then((l) => setChecklist({ done: l.items.filter((i) => i.done).length, total: l.items.length })).catch(() => {});
     activeGroupRide(userId).then(setGroupRide);
+    AsyncStorage.getItem(targetKey(userId)).then((v) => v && setMonthTarget(Number(v)));
     loadGroup();
     const timer = setInterval(loadGroup, 15000);
     return () => clearInterval(timer);
@@ -138,6 +142,15 @@ export default function HomeScreen() {
         <Meter label="Mes anterior" value={formatKm(lastMonth)} part={lastMonth / monthMax} color={colors.muted} />
         {rides?.length === 0 && <Text style={s.muted}>Graba tu primer recorrido para ver tus estadísticas.</Text>}
       </Card>
+
+      <Pressable accessibilityRole="button" accessibilityLabel="Retos y logros" onPress={() => nav.navigate('Retos')}>
+        <Card>
+          <Heading icon="award" title="Retos y logros" />
+          <Meter label={`Meta del mes: ${monthTarget} km`} value={`${Math.floor(thisMonth / 1000)} km`}
+            part={thisMonth / 1000 / monthTarget} color={thisMonth / 1000 >= monthTarget ? colors.success : colors.primary} />
+          <Text style={s.muted}>Toca para ver tus retos y medallas.</Text>
+        </Card>
+      </Pressable>
 
       <Card>
         <Heading icon="users" title="Mi club ahora" />
