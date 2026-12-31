@@ -15,8 +15,7 @@ de rutas, grabación GPS, historial y detalle de recorridos, búsqueda de lugare
 **Pendiente:** uso sin conexión desde cero (la página necesita red para cargar), revisión legal de la política de privacidad,
 navegación giro a giro con voz, GPX.
 
-**Fase 3 (parcial):** ya hay club privado, ubicación compartida y salidas (rodadas). Pendiente: comunidad, notificaciones sociales
-y una comunidad abierta.
+**Fase 3 (parcial):** ya hay club privado, ubicación compartida y salidas (rodadas). Pendiente: notificaciones sociales.
 
 ### Modo rodada (salidas)
 
@@ -30,6 +29,16 @@ Operativo en la web, pendiente de prueba en campo: ubicación del grupo de una s
 ### Retos y logros
 
 Retos del mes (meta de kilómetros a elegir), logros permanentes y rutas completadas, calculados de los recorridos propios; no requiere SQL. La meta elegida y las rutas ya revisadas se guardan en el dispositivo. No premia la velocidad.
+
+### Comunidad
+
+Operativo en la web, pendiente de prueba con usuarios reales. Requiere `0010_community.sql`.
+
+- Clasificación mensual del club, voluntaria y recíproca: solo la ve quien participa. Usa los kilómetros que sube cada app, sin validación contra trampas.
+- Rutas compartidas (sin los primeros y últimos 400 m), calificadas en paisaje, carretera y dificultad, y copiables a tus rutas.
+- Lugares recomendados (restaurante, gasolinera, mirador, taller, otro) con "me gusta".
+- Galería con las fotos de tus salidas (máximo las 10 más recientes); no hay fotos públicas.
+- Moderación mínima: con 3 denuncias el contenido se oculta. No hay panel de moderación.
 
 ## Arquitectura
 
@@ -70,6 +79,9 @@ scripts/logo.py      genera el logo
 | live_locations | posición y recorrido en curso de quien comparte |
 | events, event_rsvps | salidas y confirmaciones (se abren por id mediante funciones) |
 | event_ratings | calificaciones de salidas |
+| shared_routes, shared_route_ratings | rutas publicadas y sus calificaciones |
+| places, place_likes | lugares recomendados |
+| content_flags | denuncias |
 | Storage `event-photos` | fotos de salidas (privado) |
 | routes | rutas guardadas: nombre, distancia, duración, línea |
 | rides | recorridos: inicio, fin, distancia, tiempo, velocidad máxima, trazado |
@@ -89,7 +101,7 @@ Cada usuario solo accede a sus filas. La ubicación en vivo se lee con `club_rid
 Requisitos: Node 22, cuenta en supabase.com, clave gratuita en openrouteservice.org y cuenta en expo.dev.
 
 1. `npm install`
-2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql` y `0009_road_reports.sql`.
+2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql`, `0009_road_reports.sql` y `0010_community.sql`.
 3. Publica la función de rutas:
    ```
    npx supabase login

@@ -9,6 +9,7 @@ import { conditionsAt } from '../src/lib/weather';
 import { relevant, Report } from '../src/lib/hazards';
 import { achievements, completedRoute, monthChallenges, reached } from '../src/lib/achievements';
 import { uuid } from '../src/lib/id';
+import { lineLength, shareable } from '../src/lib/community';
 import { dailyDistance, startOfDay, startOfMonth, totals } from '../src/lib/stats';
 
 // 0.001° de latitud ≈ 111 m
@@ -193,4 +194,15 @@ test('ruta completada solo si se recorre casi entera', () => {
   const track = (until: number) => Array.from({ length: 101 }, (_, i) => [13.7 + (until * i) / 100, -89.2, i, 0, 0] as never);
   assert.equal(completedRoute(track(0.1), route), true);
   assert.equal(completedRoute(track(0.05), route), false);
+});
+
+test('una ruta compartida oculta los extremos', () => {
+  // 3 km hacia el norte, un punto cada ~111 m
+  const line = Array.from({ length: 28 }, (_, i): [number, number] => [-89.2, 13.7 + i * 0.001]);
+  const cut = shareable(line)!;
+  assert.ok(lineLength([line[0], cut[0]]) >= 400);
+  assert.ok(lineLength([cut[cut.length - 1], line[27]]) >= 400);
+  assert.ok(Math.abs(lineLength(cut) - 2112) < 120);
+  assert.equal(shareable(line.slice(0, 12)), null); // muy corta tras recortar
+  assert.equal(shareable([...line, ...[...line].reverse()])![0][1] > 13.703, true); // ida y vuelta
 });

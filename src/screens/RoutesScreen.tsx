@@ -12,6 +12,7 @@ import { formatDuration, formatKm } from '../lib/geo';
 import { Poi, POI_COLOR, POI_LABEL, PoiKind } from '../lib/poi';
 import { findPois } from '../services/places';
 import { END_COLOR, START_COLOR } from '../theme';
+import { publishRoute } from '../services/community';
 import { calculateRoute, deleteRoute, listRoutes, LngLat, PlannedRoute, saveRoute, SavedRoute } from '../services/routes';
 
 export default function RoutesScreen() {
@@ -178,6 +179,12 @@ export default function RoutesScreen() {
               <Text style={s.text}>{r.name}</Text>
               <Text style={s.muted}>{formatKm(r.distance_m)} · {formatDuration(r.duration_s)} · toca para ver</Text>
             </Pressable>
+            <Button variant="ghost" title="Compartir con la comunidad" disabled={busy} onPress={() => confirm('Compartir ruta',
+              `"${r.name}" la verán todos los usuarios con tu nombre. Se ocultan 400 m al inicio y al final para no mostrar dónde vives.`, 'Compartir',
+              () => run(async () => {
+                // El aviso va junto a la lista, donde está el botón.
+                try { await publishRoute(r); setNotice('Ruta publicada en Comunidad.'); } catch (e) { setNotice(errorText(e)); }
+              }))} />
             <Button variant="danger" title="Eliminar" onPress={() => confirm('Eliminar ruta', r.name, 'Eliminar', () => run(async () => { await deleteRoute(r.id); refresh(); }))} />
           </Card>
         ))}
