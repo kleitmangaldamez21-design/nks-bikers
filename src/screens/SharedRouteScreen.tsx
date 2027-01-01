@@ -9,10 +9,11 @@ import { HIDDEN_M } from '../lib/community';
 import { confirm } from '../lib/confirm';
 import { formatDuration, formatKm } from '../lib/geo';
 import type { RootStack } from '../navigation';
-import { deleteShared, flagContent, listShared, rateRoute, Scores, SharedRoute, sharedLine } from '../services/community';
+import { deleteShared, flagContent, listShared, ExtraScores, rateRoute, Scores, SharedRoute, sharedLine } from '../services/community';
 import { LngLat, saveRoute } from '../services/routes';
 
 const ASPECTS: [keyof Scores, string][] = [['scenery', '🏞️ Paisaje'], ['road', '🛣️ Estado de la carretera'], ['difficulty', '⛰️ Dificultad']];
+const EXTRAS: [keyof ExtraScores, string][] = [['safety', '🛡️ Seguridad'], ['services', '⛽ Servicios en el camino'], ['overall', '⭐ Experiencia general']];
 const ONE_TO_FIVE: [number, string][] = [1, 2, 3, 4, 5].map((n) => [n, String(n)]);
 
 export default function SharedRouteScreen() {
@@ -21,6 +22,7 @@ export default function SharedRouteScreen() {
   const [route, setRoute] = useState<SharedRoute | null>();
   const [line, setLine] = useState<LngLat[]>([]);
   const [scores, setScores] = useState<Partial<Scores>>({});
+  const [extra, setExtra] = useState<ExtraScores>({ safety: null, services: null, overall: null });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -29,6 +31,7 @@ export default function SharedRouteScreen() {
     const found = (await listShared()).find((r) => r.id === id) ?? null;
     setRoute(found);
     if (found?.my_rating) setScores(found.my_rating);
+    if (found?.my_extra) setExtra(found.my_extra);
   }, [id]);
   useEffect(() => {
     load().catch((e) => setError(errorText(e)));
@@ -70,8 +73,14 @@ export default function SharedRouteScreen() {
                 <Chips<number> value={scores[key] ?? null} options={ONE_TO_FIVE} onChange={(n) => setScores({ ...scores, [key]: n })} />
               </View>
             ))}
+            {route.extended && EXTRAS.map(([key, label]) => (
+              <View key={key} style={{ gap: 6 }} accessibilityLabel={label}>
+                <Text style={s.muted}>{label} (opcional)</Text>
+                <Chips<number> value={extra[key]} options={ONE_TO_FIVE} onChange={(n) => setExtra({ ...extra, [key]: n })} />
+              </View>
+            ))}
             <Button title={route.my_rating ? 'Actualizar calificación' : 'Calificar'} disabled={!complete || busy}
-              onPress={() => run(async () => { await rateRoute(id, scores as Scores); await load(); }, 'Calificación guardada.')} />
+              onPress={() => run(async () => { await rateRoute(id, scores as Scores, route.extended ? extra : undefined); await load(); }, 'Calificación guardada.')} />
           </Card>
         )}
         {route.mine ? (

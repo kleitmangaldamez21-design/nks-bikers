@@ -23,6 +23,8 @@ Operativo en la web, pendiente de prueba en campo: ubicación del grupo de una s
 
 Control de la rodada (requiere `0013_ride_control.sql`; sin él no aparece): líder (L) y cierre (C) en el mapa, registro de quién la inició, cierre y reapertura, panel del organizador, mensajes al grupo, "Voy a ayudar" e informe de participación en PDF y CSV. Probado con datos simulados; pendiente de prueba en campo.
 
+Calificación de rutas con seguridad, servicios y experiencia general, y lugares de hospedaje, turismo y descanso (requiere `0015_ratings_places.sql`).
+
 Editar una salida ya creada, distancia entre dos compañeros y trazo de la ruta (sin mapa de fondo) en el informe del viaje.
 
 Seguridad para la familia (requiere `0014_family_safety.sql`): enlace temporal sin cuenta (`#seguir=…`, 2 a 12 h), hasta cinco contactos de emergencia, aviso de llegada por WhatsApp y registro de incidentes. La ubicación del enlace solo se envía con la app abierta.
@@ -120,7 +122,7 @@ Cada usuario solo accede a sus filas. La ubicación en vivo se lee con `club_rid
 Requisitos: Node 22, cuenta en supabase.com, clave gratuita en openrouteservice.org y cuenta en expo.dev.
 
 1. `npm install`
-2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql`, `0009_road_reports.sql`, `0010_community.sql`, `0011_feed.sql`, `0012_phase2.sql`, `0013_ride_control.sql` y `0014_family_safety.sql`.
+2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql`, `0009_road_reports.sql`, `0010_community.sql`, `0011_feed.sql`, `0012_phase2.sql`, `0013_ride_control.sql`, `0014_family_safety.sql` y `0015_ratings_places.sql`.
 3. Publica la función de rutas:
    ```
    npx supabase login

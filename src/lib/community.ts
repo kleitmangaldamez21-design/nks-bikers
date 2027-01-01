@@ -7,6 +7,9 @@ export const PLACE_KINDS = {
   fuel: { label: 'Gasolinera', icon: '⛽', color: '#2E9BFF' },
   viewpoint: { label: 'Mirador', icon: '🏞️', color: '#F2600C' },
   workshop: { label: 'Taller', icon: '🔧', color: '#B36BFF' },
+  lodging: { label: 'Hospedaje', icon: '🛏️', color: '#E0568B' },
+  tourism: { label: 'Turismo', icon: '📸', color: '#14A8A0' },
+  rest: { label: 'Descanso', icon: '☕', color: '#A9744F' },
   other: { label: 'Otro', icon: '📍', color: '#8A8791' },
 } as const;
 export type PlaceKind = keyof typeof PLACE_KINDS;

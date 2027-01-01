@@ -8,10 +8,12 @@ import { listShared, SharedRoute } from '../../services/community';
 import Chips from '../Chips';
 import { Card, Notice, errorText, s } from '../ui';
 
-type Order = 'recent' | 'scenery' | 'road';
+type Order = 'recent' | 'scenery' | 'road' | 'overall';
 
 export const scoreLine = (r: SharedRoute) => (r.ratings
-  ? `🏞️ ${r.scenery}  ·  🛣️ ${r.road}  ·  ⛰️ ${r.difficulty}  (${r.ratings})`
+  ? [`🏞️ ${r.scenery}`, `🛣️ ${r.road}`, `⛰️ ${r.difficulty}`,
+    r.safety != null && `🛡️ ${r.safety}`, r.services != null && `⛽ ${r.services}`, r.overall != null && `⭐ ${r.overall}`,
+  ].filter(Boolean).join('  ·  ') + `  (${r.ratings})`
   : 'Sin calificaciones todavía');
 
 export default function SharedRoutes() {
@@ -30,8 +32,9 @@ export default function SharedRoutes() {
   return (
     <>
       <Notice text={error} />
-      <Chips<Order> value={order} onChange={setOrder} options={[['recent', 'Recientes'], ['scenery', 'Mejor paisaje'], ['road', 'Mejor carretera']]} />
-      <Text style={s.muted}>🏞️ paisaje · 🛣️ estado de la carretera · ⛰️ dificultad (1 a 5)</Text>
+      <Chips<Order> value={order} onChange={setOrder} options={[['recent', 'Recientes'], ['scenery', 'Mejor paisaje'], ['road', 'Mejor carretera'],
+        ...(routes.some((r) => r.extended) ? [['overall', 'Mejor experiencia'] as [Order, string]] : [])]} />
+      <Text style={s.muted}>🏞️ paisaje · 🛣️ estado de la carretera · ⛰️ dificultad · 🛡️ seguridad · ⛽ servicios · ⭐ experiencia (1 a 5)</Text>
       {shown.length === 0 && <Text style={s.text}>Aún no hay rutas compartidas. Publica la primera desde la pestaña Rutas.</Text>}
       {shown.map((r) => (
         <Pressable key={r.id} accessibilityRole="button" onPress={() => nav.navigate('Ruta compartida', { id: r.id })}>

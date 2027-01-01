@@ -8,7 +8,9 @@ export type Ranking = {
   rows: { name: string; me: boolean; distance_m: number; rides: number }[];
 };
 export type Scores = { scenery: number; road: number; difficulty: number };
-export type SharedRoute = {
+export type ExtraScores = { safety: number | null; services: number | null; overall: number | null };
+export type SharedRoute = Partial<ExtraScores> & {
+  my_extra?: ExtraScores | null; extended?: boolean; // false: falta la migración 0015
   id: string; name: string; distance_m: number; duration_s: number; author: string; mine: boolean;
   ratings: number; scenery: number | null; road: number | null; difficulty: number | null; my_rating: Scores | null;
 };
@@ -40,13 +42,23 @@ export async function publishRoute(route: SavedRoute): Promise<void> {
   }, 'No se pudo publicar la ruta.');
 }
 
-export const listShared = () => call<SharedRoute[]>('shared_routes_list', {}, 'No se pudieron cargar las rutas.');
+export async function listShared(): Promise<SharedRoute[]> {
+  const [routes, extra] = await Promise.all([
+    call<SharedRoute[]>('shared_routes_list', {}, 'No se pudieron cargar las rutas.'),
+    supabase.rpc('shared_routes_scores'),
+  ]);
+  if (extra.error || !Array.isArray(extra.data)) return routes;
+  const byRoute = new Map((extra.data as (ExtraScores & { route_id: string; my_extra: ExtraScores | null })[]).map((x) => [x.route_id, x]));
+  return routes.map((r) => ({ ...r, ...byRoute.get(r.id), extended: true }));
+}
 
 export const sharedLine = (route: string) =>
   call<LngLat[] | null>('shared_route_line', { route }, 'No se pudo cargar el recorrido.');
 
-export const rateRoute = (route: string, scores: Scores) =>
-  call<void>('rate_route', { route, ...scores }, 'No se pudo guardar tu calificación.');
+export async function rateRoute(route: string, scores: Scores, extra?: ExtraScores) {
+  await call<void>('rate_route', { route, ...scores }, 'No se pudo guardar tu calificación.');
+  if (extra) await call<void>('rate_route_more', { route, ...extra }, 'Se guardó la calificación, pero no los puntos adicionales.');
+}
 
 export const deleteShared = (route: string) =>
   call<void>('delete_shared_route', { route }, 'No se pudo quitar la ruta.');
@@ -57,8 +69,13 @@ export const listPlaces = (near: LngLat | null) =>
     near_lat: near ? Math.round(near[1] * 100) / 100 : null, near_lon: near ? Math.round(near[0] * 100) / 100 : null,
   }, 'No se pudieron cargar los lugares.');
 
-export const addPlace = (kind: PlaceKind, name: string, note: string, [lon, lat]: LngLat) =>
-  call<void>('add_place', { kind, name, note, lat, lon }, 'No se pudo guardar. El máximo es 10 lugares al día.');
+export async function addPlace(kind: PlaceKind, name: string, note: string, [lon, lat]: LngLat) {
+  const { error } = await supabase.rpc('add_place', { kind, name, note, lat, lon });
+  if (error) {
+    throw new Error(error.message.includes('places_kind_check')
+      ? 'Este tipo de lugar aún no está disponible.' : 'No se pudo guardar. El máximo es 10 lugares al día.');
+  }
+}
 
 export const likePlace = (place: string, liked: boolean) =>
   call<void>('like_place', { place, liked }, 'No se pudo guardar tu recomendación.');
