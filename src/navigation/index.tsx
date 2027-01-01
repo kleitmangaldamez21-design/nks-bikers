@@ -21,6 +21,7 @@ import FamilyViewScreen from '../screens/FamilyViewScreen';
 import SafetyScreen from '../screens/SafetyScreen';
 import { resumeLink, stopLinkLoop } from '../services/family';
 import { tokenFromHash } from '../lib/family';
+import ReplayScreen from '../screens/ReplayScreen';
 import RideReportScreen from '../screens/RideReportScreen';
 import { resumeGroupRide, stopLoop } from '../services/groupRide';
 import GarageScreen from '../screens/GarageScreen';
@@ -40,7 +41,7 @@ import { UserIdContext } from './session';
 
 export type RootStack = {
   Principal: { screen: string; params?: { invited: boolean } } | undefined; Checklist: undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
-  Perfil: undefined; 'Nueva salida': { id?: string } | undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; Seguridad: { event?: string } | undefined; Retos: undefined;
+  Perfil: undefined; 'Nueva salida': { id?: string } | undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; 'Repetición': { id: string }; Seguridad: { event?: string } | undefined; Retos: undefined;
   Comunidad: undefined; 'Ruta compartida': { id: string }; Viajes: undefined; Viaje: { id: string };
 };
 
@@ -143,6 +144,7 @@ export default function RootNavigator() {
           <Stack.Screen name="Rodada" component={GroupRideScreen} options={{ title: 'Modo rodada' }} />
           <Stack.Screen name="Informe rodada" component={RideReportScreen} options={{ title: 'Informe de participación' }} />
           <Stack.Screen name="Seguridad" component={SafetyScreen} options={{ title: 'Seguridad y familia' }} />
+          <Stack.Screen name="Repetición" component={ReplayScreen} options={{ title: 'Repetición de la rodada' }} />
           <Stack.Screen name="Retos" component={AchievementsScreen} options={{ title: 'Retos y logros' }} />
           <Stack.Screen name="Comunidad" component={CommunityScreen} />
           <Stack.Screen name="Ruta compartida" component={SharedRouteScreen} />

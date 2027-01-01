@@ -3,6 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { CheckIn, GroupRider, Helper, meters } from '../lib/group';
+import type { RiderTrack } from '../lib/replay';
 import type { RideReport } from '../lib/rideReport';
 import { eventIncidents } from './family';
 import { supabase } from '../lib/supabase';
@@ -179,4 +180,23 @@ export async function loadReport(eventId: string): Promise<RideReport> {
   const { data, error } = await supabase.rpc('ride_report', { event: eventId });
   if (error || !data) throw new Error('El informe no está disponible. Solo lo ven quien organiza y el líder.');
   return { ...(data as RideReport), incidents: await eventIncidents(eventId) };
+}
+
+export type TrackStatus = { consent: boolean; has_track: boolean };
+
+/** null: sin acceso o la función aún no está disponible. */
+export async function trackStatus(eventId: string): Promise<TrackStatus | null> {
+  const { data, error } = await supabase.rpc('track_status', { event: eventId });
+  return error || !data || Array.isArray(data) ? null : (data as TrackStatus);
+}
+
+export async function setTrackConsent(eventId: string, allowed: boolean) {
+  const { error } = await supabase.rpc('set_track_consent', { event: eventId, allowed });
+  if (error) throw new Error('No se pudo guardar tu decisión.');
+}
+
+export async function loadGroupTrack(eventId: string) {
+  const { data, error } = await supabase.rpc('group_track', { event: eventId });
+  if (error || !data) throw new Error('La repetición no está disponible.');
+  return data as { title: string; leader_id: string | null; route: LngLat[] | null; riders: RiderTrack[] };
 }

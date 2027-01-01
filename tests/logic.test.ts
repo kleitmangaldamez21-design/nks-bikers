@@ -13,6 +13,7 @@ import { parsePois, poiQuery, sample } from '../src/lib/poi';
 import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversine, rideStats, simplify, TrackPoint } from '../src/lib/geo';
 import { GroupRider, helpersOf, light, rideAlerts, separated, tally } from '../src/lib/group';
 import { familyUrl, tokenFromHash, withContact } from '../src/lib/family';
+import { positionAt, splits } from '../src/lib/replay';
 import { localDateTime } from '../src/lib/geo';
 import { routeSvg } from '../src/lib/report';
 import { counts, outcome, RideReport, rideReportCsv, rideReportHtml } from '../src/lib/rideReport';
@@ -279,6 +280,17 @@ test('trazo de ruta del informe y fecha local', () => {
   assert.ok(!routeSvg([[-89.2, 13.7], [-89.2, 13.7]]).includes('NaN'));
   const local = localDateTime(new Date(2027, 0, 9, 7, 5).toISOString());
   assert.equal(local, '2027-01-09T07:05');
+});
+
+test('repetición: posición en el tiempo y separaciones', () => {
+  const at = (lat: number, s: number): [number, number, number] => [lat, -89.2, s * 1000];
+  const near = (id: string, lats: number[]) => ({ user_id: id, name: id, points: lats.map((l, i) => at(l, i * 30)) });
+  assert.equal(positionAt([at(13.7, 10)], 0), null);
+  assert.equal(positionAt([at(13.7, 0)], 121_000), null);
+  assert.equal(positionAt([at(13.7, 0), at(13.8, 30)], 45_000)![0], 13.8);
+  const tracks = [near('a', [13.7, 13.7, 13.7, 13.7, 13.7]), near('b', [13.7, 13.7, 13.7, 13.7, 13.7]), near('c', [13.7, 13.75, 13.75, 13.75, 13.7])];
+  assert.deepEqual(splits(tracks, 'a'), [{ user_id: 'c', name: 'c', from: 30_000, to: 90_000 }]);
+  assert.deepEqual(splits([], null), []);
 });
 
 test('control de rodada: quién ayuda, quién falta e informe', () => {

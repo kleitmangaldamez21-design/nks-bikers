@@ -52,6 +52,7 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
   const [state, setState] = useState<group.GroupState | null>();
   const [extra, setExtra] = useState<group.RideExtra | null>(null);
   const [message, setMessage] = useState('');
+  const [track, setTrack] = useState<group.TrackStatus | null>(null);
   const [sharing, setSharing] = useState(group.sharingStatus());
   const [gap, setGap] = useState(1000);
   const [selected, setSelected] = useState('');
@@ -69,6 +70,7 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
       const [next, more] = await Promise.all([group.loadState(id), group.loadExtra(id)]);
       setState(next);
       if (more !== undefined) setExtra(more);
+      group.trackStatus(id).then(setTrack, () => {});
       setSharing(group.sharingStatus());
       setError('');
       if (!next && group.sharingStatus().eventId === id) await group.stopSharing(userId);
@@ -159,6 +161,20 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
     known.current = new Set(next);
   }, [keys]);
 
+  const consent = (allowed: boolean) => (allowed
+    ? confirm('Guardar mi recorrido', 'Tu posición durante esta rodada se guardará 30 días y la verán quienes participan, en la repetición. Puedes retirarlo cuando quieras y se borra.', 'Autorizar',
+      () => run(() => group.setTrackConsent(id, true)))
+    : confirm('Dejar de guardar', 'Se borrará tu recorrido guardado de esta rodada.', 'Borrar',
+      () => run(() => group.setTrackConsent(id, false))));
+  const replayCard = track && (
+    <Card>
+      <Text style={s.text}>Repetición de la rodada</Text>
+      <Text style={s.muted}>{track.consent ? 'Tu recorrido se está guardando para la repetición (30 días).' : 'Tu recorrido no se guarda. Solo aparece quien lo autoriza.'}</Text>
+      <Button title={track.consent ? 'Dejar de guardar y borrar' : 'Guardar mi recorrido'} variant="ghost" disabled={busy} onPress={() => consent(!track.consent)} />
+      {track.has_track && <Button title="Ver repetición" variant="ghost" onPress={() => navigation.navigate('Repetición', { id })} />}
+    </Card>
+  );
+
   const arrivalCard = arrival && (
     <Card>
       <Text style={s.text}>Avisa que llegaste bien</Text>
@@ -172,6 +188,7 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
         <Notice text={error} />
         <Notice text={info} tone="success" />
         {arrivalCard}
+        {replayCard}
         {state === undefined ? <Text style={s.muted}>Cargando…</Text> : extra?.closed_at ? (
           <>
             <Text style={s.title}>La rodada fue cerrada</Text>
@@ -392,6 +409,7 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
           </Card>
         ))}
 
+        {replayCard}
         <Button title="Seguridad y familia" variant="ghost" onPress={() => navigation.navigate('Seguridad', { event: id })} />
         <Text style={s.muted}>Avisar separación a más de:</Text>
         <Pair>
