@@ -24,16 +24,23 @@ export type NewEvent = {
 
 const fail = 'No se pudo conectar. Revisa tu conexión.';
 
+const row = (e: NewEvent) => ({
+  title: e.title, meet_name: e.meetName.slice(0, 200), meet_lon: e.meet[0], meet_lat: e.meet[1],
+  starts_at: e.startsAt.toISOString(), level: e.level, notes: e.notes,
+  dest_name: e.destName.slice(0, 200), dest_lon: e.dest[0], dest_lat: e.dest[1],
+  route: simplify(e.route.coordinates, 1500),
+  distance_m: e.route.distance_m, duration_s: e.route.duration_s,
+});
+
 export async function createEvent(e: NewEvent): Promise<string> {
-  const { data, error } = await supabase.from('events').insert({
-    title: e.title, meet_name: e.meetName.slice(0, 200), meet_lon: e.meet[0], meet_lat: e.meet[1],
-    starts_at: e.startsAt.toISOString(), level: e.level, notes: e.notes,
-    dest_name: e.destName.slice(0, 200), dest_lon: e.dest[0], dest_lat: e.dest[1],
-    route: simplify(e.route.coordinates, 1500),
-    distance_m: e.route.distance_m, duration_s: e.route.duration_s,
-  }).select('id').single();
+  const { data, error } = await supabase.from('events').insert(row(e)).select('id').single();
   if (error) throw new Error('No se pudo crear la salida.');
   return data.id as string;
+}
+
+export async function updateEvent(id: string, e: NewEvent) {
+  const { data, error } = await supabase.from('events').update(row(e)).eq('id', id).select('id');
+  if (error || !data?.length) throw new Error('No se pudo guardar. Solo quien organiza puede cambiar la salida.');
 }
 
 export async function listEvents(): Promise<EventSummary[]> {

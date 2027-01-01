@@ -40,7 +40,7 @@ import { UserIdContext } from './session';
 
 export type RootStack = {
   Principal: { screen: string; params?: { invited: boolean } } | undefined; Checklist: undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
-  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; Seguridad: { event?: string } | undefined; Retos: undefined;
+  Perfil: undefined; 'Nueva salida': { id?: string } | undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; Seguridad: { event?: string } | undefined; Retos: undefined;
   Comunidad: undefined; 'Ruta compartida': { id: string }; Viajes: undefined; Viaje: { id: string };
 };
 

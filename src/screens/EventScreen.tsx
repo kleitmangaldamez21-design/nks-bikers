@@ -110,6 +110,7 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
         {event.my_going && (
           <EventMemories eventId={id} userId={userId} isOwner={event.is_owner} started={Date.parse(event.starts_at) <= Date.now()} />
         )}
+        {event.is_owner && <Button title="Editar salida" variant="ghost" onPress={() => navigation.navigate('Nueva salida', { id })} />}
         <Button title="Compartir por WhatsApp" onPress={() => openExternal(whatsappLink(invitation(event, summary)))} />
         <Button variant="ghost" title="Cómo llegar al punto de salida" onPress={() => openExternal(mapLink(event.meet_lat, event.meet_lon))} />
         {event.route && <Button variant="ghost" title="Seguir esta ruta en Rodar" onPress={follow} disabled={busy} />}

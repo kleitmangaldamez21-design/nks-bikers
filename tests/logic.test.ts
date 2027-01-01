@@ -13,6 +13,8 @@ import { parsePois, poiQuery, sample } from '../src/lib/poi';
 import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversine, rideStats, simplify, TrackPoint } from '../src/lib/geo';
 import { GroupRider, helpersOf, light, rideAlerts, separated, tally } from '../src/lib/group';
 import { familyUrl, tokenFromHash, withContact } from '../src/lib/family';
+import { localDateTime } from '../src/lib/geo';
+import { routeSvg } from '../src/lib/report';
 import { counts, outcome, RideReport, rideReportCsv, rideReportHtml } from '../src/lib/rideReport';
 import { conditionsAt } from '../src/lib/weather';
 import { relevant, Report } from '../src/lib/hazards';
@@ -268,6 +270,15 @@ test('fechas, GPX, paradas, rutas frecuentes y checklist', () => {
   assert.equal(groupOf({ id: '1', label: 'Casco y correa', done: false }), 'equipo');
   assert.equal(groupOf({ id: '2', label: 'Nivel de aceite', done: false }), 'moto');
   assert.equal(reportCsv({ name: '=1+1', starts_on: '2026-12-01', ends_on: '2026-12-01', budget: 0, distance_km: 0, members: [], expenses: [], payments: [], stages: [], ride: { count: 0, km: 0, moving_s: 0 } }).includes(`"'=1+1"`), true);
+});
+
+test('trazo de ruta del informe y fecha local', () => {
+  const svg = routeSvg([[-89.2, 13.7], [-89.1, 13.8]]);
+  assert.ok(svg.startsWith('<svg') && svg.includes('polyline') && !svg.includes('NaN'));
+  assert.equal(routeSvg([[-89.2, 13.7]]), '');
+  assert.ok(!routeSvg([[-89.2, 13.7], [-89.2, 13.7]]).includes('NaN'));
+  const local = localDateTime(new Date(2027, 0, 9, 7, 5).toISOString());
+  assert.equal(local, '2027-01-09T07:05');
 });
 
 test('control de rodada: quién ayuda, quién falta e informe', () => {

@@ -23,6 +23,8 @@ Operativo en la web, pendiente de prueba en campo: ubicación del grupo de una s
 
 Control de la rodada (requiere `0013_ride_control.sql`; sin él no aparece): líder (L) y cierre (C) en el mapa, registro de quién la inició, cierre y reapertura, panel del organizador, mensajes al grupo, "Voy a ayudar" e informe de participación en PDF y CSV. Probado con datos simulados; pendiente de prueba en campo.
 
+Editar una salida ya creada, distancia entre dos compañeros y trazo de la ruta (sin mapa de fondo) en el informe del viaje.
+
 Seguridad para la familia (requiere `0014_family_safety.sql`): enlace temporal sin cuenta (`#seguir=…`, 2 a 12 h), hasta cinco contactos de emergencia, aviso de llegada por WhatsApp y registro de incidentes. La ubicación del enlace solo se envía con la app abierta.
 
 ### Clima y reportes de carretera

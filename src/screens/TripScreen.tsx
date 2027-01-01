@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -14,6 +14,7 @@ import { showDate } from '../lib/garage';
 import { openExternal } from '../lib/links';
 import { balances, budgetStatus, byCategory, CATEGORIES, money, settlements, total } from '../lib/money';
 import { ReportData, reportCsv, reportHtml } from '../lib/report';
+import { getEvent } from '../services/events';
 import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
 import { listRides, RideSummary } from '../services/rides';
@@ -34,6 +35,14 @@ export default function TripScreen({ route, navigation }: NativeStackScreenProps
   const [lodging, setLodging] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [line, setLine] = useState<[number, number][] | null>(null);
+  const eventId = trip?.event_id;
+
+  // Ruta de la salida del viaje, para dibujarla en el informe.
+  useEffect(() => {
+    if (!eventId) return setLine(null);
+    getEvent(eventId).then((e) => setLine(e.route)).catch(() => setLine(null));
+  }, [eventId]);
 
   const load = useCallback(() => api.tripDetail(id).then(setTrip).catch((e) => setError(errorText(e))), [id]);
   useFocusEffect(useCallback(() => {
@@ -65,7 +74,7 @@ export default function TripScreen({ route, navigation }: NativeStackScreenProps
   const to = new Date(`${trip.ends_on}T23:59:59`).getTime();
   const during = rides.filter((r) => Date.parse(r.started_at) >= from && Date.parse(r.started_at) <= to);
   const report: ReportData = {
-    ...trip, budget, expenses, payments,
+    ...trip, budget, expenses, payments, route: line,
     ride: { count: during.length, km: during.reduce((a, r) => a + r.distance_m, 0) / 1000, moving_s: during.reduce((a, r) => a + r.moving_s, 0) },
   };
   const km = trip.distance_km || Math.round(report.ride.km);

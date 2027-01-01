@@ -4,13 +4,13 @@ import { ScrollView, Text, View } from 'react-native';
 import DateTimeField from '../components/DateTimeField';
 import PlacePicker, { Spot } from '../components/PlacePicker';
 import { Button, Field, Notice, errorText, s } from '../components/ui';
-import { formatKm } from '../lib/geo';
+import { formatKm, localDateTime } from '../lib/geo';
 import type { RootStack } from '../navigation';
-import { createEvent, Level, LEVELS } from '../services/events';
+import { createEvent, getEvent, Level, LEVELS, RideEvent, updateEvent } from '../services/events';
 import { calculateRoute, listRoutes, PlannedRoute, SavedRoute } from '../services/routes';
 import { END_COLOR, START_COLOR } from '../theme';
 
-export default function NewEventScreen({ navigation }: NativeStackScreenProps<RootStack, 'Nueva salida'>) {
+export default function NewEventScreen({ route: nav, navigation }: NativeStackScreenProps<RootStack, 'Nueva salida'>) {
   const [title, setTitle] = useState('');
   const [meet, setMeet] = useState<Spot | null>(null);
   const [dest, setDest] = useState<Spot | null>(null);
@@ -21,6 +21,19 @@ export default function NewEventScreen({ navigation }: NativeStackScreenProps<Ro
   const [route, setRoute] = useState<SavedRoute | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const editing = nav.params?.id;
+  const [original, setOriginal] = useState<RideEvent>();
+
+  // Al editar se parte de los datos actuales.
+  useEffect(() => {
+    if (!editing) return;
+    navigation.setOptions({ title: 'Editar salida' });
+    getEvent(editing).then((e) => {
+      setOriginal(e); setTitle(e.title); setLevel(e.level); setNotes(e.notes); setDate(localDateTime(e.starts_at));
+      setMeet({ name: e.meet_name, lngLat: [e.meet_lon, e.meet_lat] });
+      if (e.dest_lat != null && e.dest_lon != null) setDest({ name: e.dest_name ?? 'Llegada', lngLat: [e.dest_lon, e.dest_lat] });
+    }).catch((e) => setError(errorText(e)));
+  }, [editing, navigation]);
 
   useEffect(() => { listRoutes().then(setRoutes).catch((e) => setError(errorText(e))); }, []);
 
@@ -44,18 +57,28 @@ export default function NewEventScreen({ navigation }: NativeStackScreenProps<Ro
     if (!meet) throw new Error('Elige el punto de salida.');
     if (!dest) throw new Error('Elige el punto de llegada.');
     if (Number.isNaN(startsAt.getTime())) throw new Error('Indica el día y la hora.');
-    if (startsAt.getTime() < Date.now()) throw new Error('La fecha ya pasó.');
+    const sameDate = original && localDateTime(original.starts_at) === date;
+    if (!sameDate && startsAt.getTime() < Date.now()) throw new Error('La fecha ya pasó.');
+    // La ruta se conserva mientras no cambien los puntos.
+    const samePoints = original?.route && original.distance_m != null && original.duration_s != null
+      && String(meet.lngLat) === String([original.meet_lon, original.meet_lat])
+      && String(dest.lngLat) === String([original.dest_lon, original.dest_lat]);
     const planned: PlannedRoute = route
       ? { coordinates: route.geometry, distance_m: route.distance_m, duration_s: route.duration_s }
-      : await calculateRoute([meet.lngLat, dest.lngLat]);
+      : samePoints
+        ? { coordinates: original.route!, distance_m: original.distance_m!, duration_s: original.duration_s! }
+        : await calculateRoute([meet.lngLat, dest.lngLat]);
     // "Mi ubicación" no le sirve a quien recibe la invitación.
     const shared = (spot: Spot, fallback: string) => (spot.name === 'Mi ubicación' ? fallback : spot.name);
-    const id = await createEvent({
+    const data = {
       title: title.trim(), startsAt, level, notes: notes.trim(), route: planned,
       meet: meet.lngLat, meetName: shared(meet, 'Punto marcado en el mapa'),
       dest: dest.lngLat, destName: shared(dest, 'Punto marcado en el mapa'),
-    });
-    navigation.replace('Salida', { id });
+    };
+    if (editing) {
+      await updateEvent(editing, data);
+      navigation.goBack();
+    } else navigation.replace('Salida', { id: await createEvent(data) });
   });
 
   return (
@@ -81,7 +104,8 @@ export default function NewEventScreen({ navigation }: NativeStackScreenProps<Ro
       ))}
       <Field label="Notas (opcional)" value={notes} onChangeText={setNotes} maxLength={500} multiline />
       <Notice text={error} />
-      <Button title="Crear salida" onPress={save} loading={busy} />
+      {!!editing && <Text style={s.muted}>La app no avisa sola: después de guardar, comparte de nuevo la salida por WhatsApp.</Text>}
+      <Button title={editing ? 'Guardar cambios' : 'Crear salida'} onPress={save} loading={busy} disabled={!!editing && !original} />
     </ScrollView>
   );
 }

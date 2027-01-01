@@ -224,6 +224,8 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
     l === 'riding' ? `${Math.round(r.speed_kmh ?? 0)} km/h` : '',
     r.lat !== null && r.age_s !== null && l !== 'riding' ? `ubicación ${since(r.age_s)}` : '',
     mine && r.user_id !== userId && r.lat !== null ? `a ${away(meters(mine, { lat: r.lat, lon: r.lon! }))} de ti` : '',
+    chosen && chosen.user_id !== userId && chosen.user_id !== r.user_id && r.lat !== null
+      ? `a ${away(meters({ lat: chosen.lat!, lon: chosen.lon! }, { lat: r.lat, lon: r.lon! }))} de ${chosen.name || 'Motociclista'}` : '',
     r.battery !== null ? `batería ${r.battery}%` : '',
   ].filter(Boolean).join(' · ');
 
@@ -354,6 +356,7 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
             <Button title="Cerrar rodada" variant="danger" disabled={busy} onPress={() => close(status.onRoad.length)} />
           </Card>
         )}
+        <Text style={s.muted}>Toca a un compañero para ver a qué distancia está cada uno de él.</Text>
         <Field label="Buscar participante" value={query} onChangeText={setQuery} maxLength={60} />
         {lit.filter((x) => normalize(`${x.r.name} ${x.r.bike}`).includes(normalize(query.trim()))).map(({ r, l }) => (
           <Card key={r.user_id} style={r.user_id === selected ? { borderColor: colors.primary } : undefined}>
