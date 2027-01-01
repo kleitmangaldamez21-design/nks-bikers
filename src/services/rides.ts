@@ -48,10 +48,18 @@ export async function listRides(userId: string): Promise<{ rides: RideSummary[];
     .from('rides')
     .select('id, started_at, ended_at, distance_m, moving_s, max_speed_kmh')
     .order('started_at', { ascending: false })
-    .limit(100);
+    .limit(1000);
   const rides = [...pending, ...((data ?? []) as RideSummary[])];
   rides.sort((a, b) => b.started_at.localeCompare(a.started_at));
   return { rides, offline: Boolean(error) };
+}
+
+/** Salida y llegada ([lat, lon]) de cada recorrido, para las rutas frecuentes. */
+export async function rideEnds() {
+  const { data, error } = await supabase.rpc('my_ride_ends');
+  if (error) return [];
+  return (data as { id: string; started_at: string; distance_m: number; start_point: number[]; end_point: number[] }[])
+    .map((r) => ({ ...r, start: [r.start_point[0], r.start_point[1]] as [number, number], end: [r.end_point[0], r.end_point[1]] as [number, number] }));
 }
 
 export async function getRide(userId: string, id: string): Promise<Ride> {

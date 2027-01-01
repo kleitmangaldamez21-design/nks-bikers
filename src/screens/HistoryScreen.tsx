@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, Text } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import RideSummaryCard from '../components/RideSummaryCard';
 import { Card, Notice, errorText, s } from '../components/ui';
 import { formatDuration, formatKm } from '../lib/geo';
 import { useUserId } from '../navigation/session';
@@ -27,7 +28,7 @@ export default function HistoryScreen() {
   return (
     <FlatList style={s.screen} contentContainerStyle={s.content} data={rides} keyExtractor={(r) => r.id}
       refreshing={loading} onRefresh={load}
-      ListHeaderComponent={<Notice text={message} tone="muted" />}
+      ListHeaderComponent={<><Notice text={message} tone="muted" />{rides.length > 0 && <RideSummaryCard rides={rides} />}</>}
       ListEmptyComponent={loading ? <></> : <Text style={s.muted}>Aún no tienes recorridos.</Text>}
       renderItem={({ item }) => (
         <Pressable accessibilityRole="button" onPress={() => nav.navigate('Recorrido', { id: item.id })}>

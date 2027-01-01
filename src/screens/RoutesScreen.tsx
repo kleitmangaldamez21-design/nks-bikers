@@ -7,13 +7,17 @@ import { HazardList, hazardPins, useHazards } from '../components/Hazards';
 import WeatherCard, { routeWeather } from '../components/WeatherCard';
 import PlacePicker, { Spot } from '../components/PlacePicker';
 import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
+import GpxImport from '../components/GpxImport';
+import StopPlanner from '../components/StopPlanner';
 import { confirm } from '../lib/confirm';
+import { downloadText } from '../lib/download';
+import { toGpx } from '../lib/gpx';
 import { formatDuration, formatKm } from '../lib/geo';
 import { Poi, POI_COLOR, POI_LABEL, PoiKind } from '../lib/poi';
 import { findPois } from '../services/places';
 import { END_COLOR, START_COLOR } from '../theme';
 import { publishRoute } from '../services/community';
-import { calculateRoute, deleteRoute, listRoutes, LngLat, PlannedRoute, saveRoute, SavedRoute } from '../services/routes';
+import { calculateRoute, deleteRoute, favoriteRoute, listRoutes, LngLat, PlannedRoute, saveRoute, SavedRoute } from '../services/routes';
 
 export default function RoutesScreen() {
   const [start, setStart] = useState<Spot | null>(null);
@@ -127,6 +131,7 @@ export default function RoutesScreen() {
         <PlacePicker label="Punto de salida" color={START_COLOR} value={start} onChange={chooseStart} near={end?.lngLat} />
         <PlacePicker label="Punto de llegada" color={END_COLOR} value={end} onChange={chooseEnd} near={start?.lngLat} />
         {route && <Text style={s.title}>{formatKm(route.distance_m)} · {formatDuration(route.duration_s)}</Text>}
+        {route && <StopPlanner route={route} onShow={setCenter} />}
         {route && <WeatherCard title="Clima si sales ahora" points={routeWeather(route.coordinates, Date.now(), route.duration_s)} />}
         {route && road.hazards.length > 0 && <Text style={s.muted}>Reportes en tu ruta</Text>}
         {route && <HazardList hazards={road.hazards} onChange={road.reload} />}
@@ -167,7 +172,8 @@ export default function RoutesScreen() {
               onPress={() => run(async () => { await saveRoute(name.trim(), route); setName(''); refresh(); })} />
           </Card>
         )}
-        {saved.map((r) => (
+        <GpxImport onImported={(text) => { setNotice(text); refresh(); }} />
+        {[...saved].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite)).map((r) => (
           <Card key={r.id}>
             <Pressable accessibilityRole="button" onPress={() => {
               setMarking(false); setPois([]);
@@ -176,9 +182,15 @@ export default function RoutesScreen() {
               setStops([]);
               setRoute({ coordinates: r.geometry, distance_m: r.distance_m, duration_s: r.duration_s });
             }}>
-              <Text style={s.text}>{r.name}</Text>
+              <Text style={s.text}>{r.favorite ? '★ ' : ''}{r.name}</Text>
               <Text style={s.muted}>{formatKm(r.distance_m)} · {formatDuration(r.duration_s)} · toca para ver</Text>
             </Pressable>
+            <Button variant="ghost" title={r.favorite ? 'Quitar de favoritas' : '☆ Marcar como favorita'} disabled={busy}
+              onPress={() => run(async () => { await favoriteRoute(r.id, !r.favorite); refresh(); })} />
+            <Button variant="ghost" title="Exportar GPX" onPress={() => {
+              try { downloadText(`${r.name.replace(/[^\p{L}\p{N} _-]/gu, '')}.gpx`, 'application/gpx+xml', toGpx(r.name, r.geometry)); }
+              catch (e) { setNotice(errorText(e)); }
+            }} />
             <Button variant="ghost" title="Compartir con la comunidad" disabled={busy} onPress={() => confirm('Compartir ruta',
               `"${r.name}" la verán todos los usuarios con tu nombre. Se ocultan 400 m al inicio y al final para no mostrar dónde vives.`, 'Compartir',
               () => run(async () => {

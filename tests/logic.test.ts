@@ -1,3 +1,10 @@
+import { appAlerts } from '../src/lib/alerts';
+import { groupOf } from '../src/lib/checklist';
+import { parseDate } from '../src/lib/garage';
+import { parseGpx, toGpx } from '../src/lib/gpx';
+import { frequentRoutes, pointAt, pointsEvery, stops } from '../src/lib/history';
+import { balances, budgetStatus, parseAmount, settlements } from '../src/lib/money';
+import { reportCsv } from '../src/lib/report';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaultChecklist, mergeChecklist } from '../src/lib/checklist';
@@ -53,7 +60,7 @@ test('checklist: un cambio local más nuevo sin subir no se pierde', () => {
   const local = { ...remote, updatedAt: '2026-01-02T00:00:00Z', dirty: true };
   assert.equal(mergeChecklist(local, remote), local);
   assert.equal(mergeChecklist({ ...local, dirty: false }, remote), remote);
-  assert.equal(mergeChecklist(null, null).items.length, 10);
+  assert.equal(mergeChecklist(null, null).items.length, 11);
 });
 
 test('distancia a la ruta y lo que falta', () => {
@@ -212,4 +219,51 @@ test('cambiar de reacción ajusta los conteos', () => {
   assert.deepEqual(applyReaction({ love: 2 }, null, 'love'), { love: 3 });
   assert.deepEqual(applyReaction({ love: 3, fun: 1 }, 'love', 'fun'), { love: 2, fun: 2 });
   assert.deepEqual(applyReaction({ fun: 1 }, 'fun', null), { fun: 0 });
+});
+
+test('gastos: reparto en centavos, pagos y avisos de presupuesto', () => {
+  const m = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
+  const e = (user_id: string, amount: number, shared = true) =>
+    ({ id: 'x', user_id, category: 'fuel' as const, amount, spent_on: '2026-12-01', note: '', liters: null, shared, receipt_path: null });
+  const net = balances(m, [e('a', 10), e('b', 0.01), e('c', 99, false)], []);
+  assert.equal(Math.round(net.reduce((s, x) => s + x.balance, 0) * 100), 0);
+  assert.equal(net[0].balance > 6.6 && net[0].balance < 6.7, true);
+  const due = settlements(net);
+  const paid = due.map((d, i) => ({ id: String(i), from_user: d.from.id, to_user: d.to.id, amount: d.amount }));
+  assert.equal(balances(m, [e('a', 10), e('b', 0.01)], paid).every((x) => x.balance === 0), true);
+  assert.equal(budgetStatus(79, 100).level, 'ok');
+  assert.equal(budgetStatus(80, 100).level, 'warn');
+  assert.equal(budgetStatus(100, 100).level, 'over');
+  assert.equal(budgetStatus(50, 0).level, 'ok');
+  assert.equal(parseAmount('12,50'), 12.5);
+  assert.equal(parseAmount('-1'), null);
+  assert.equal(parseAmount('abc'), null);
+});
+
+test('avisos: mantenimiento, documentos y presupuesto', () => {
+  const alerts = appAlerts({
+    bikes: [{ id: 'b', brand: 'X', model: 'Y', year: null, cc: null, km_per_l: null, odometer_km: 5000, odometer_at: '' }],
+    services: [{ id: 's', bike_id: 'b', kind: 'Aceite', done_km: 2000, every_km: 2500 }],
+    docs: [{ id: 'd', bike_id: 'b', name: 'Seguro', expires_on: '2027-01-15' }, { id: 'd2', bike_id: 'b', name: 'Lejano', expires_on: '2027-06-01' }],
+    trips: [{ id: 't', name: 'Playa', budget: 100, spent: 85, ends_on: '2026-12-31' }],
+  }, '2026-12-31');
+  assert.deepEqual(alerts.map((a) => a.key), ['s', 'd', 't']);
+  assert.equal(alerts[0].level, 'danger');
+});
+
+test('fechas, GPX, paradas, rutas frecuentes y checklist', () => {
+  assert.equal(parseDate('31/12/2026'), '2026-12-31');
+  assert.equal(parseDate('31/02/2026'), null);
+  const xml = toGpx('A & B', [[-89.2, 13.7], [-89.1, 13.8]]);
+  assert.deepEqual(parseGpx(xml), { name: 'A & B', line: [[-89.2, 13.7], [-89.1, 13.8]] });
+  assert.throws(() => parseGpx('<html></html>'));
+  const track: TrackPoint[] = [[13.7, -89.2, 0, -1, 5], [13.71, -89.2, 60000, -1, 5], [13.71, -89.2, 240000, -1, 5], [13.72, -89.2, 300000, -1, 5]];
+  assert.deepEqual(stops(track).map((x) => x.seconds), [180]);
+  assert.equal(pointAt(track, 100000)[2], 60000);
+  const ride = { start: [13.7, -89.2] as [number, number], end: [13.8, -89.2] as [number, number], distance_m: 12000 };
+  assert.equal(frequentRoutes([ride, { ...ride }, { ...ride, end: [14, -89] as [number, number] }])[0].times, 2);
+  assert.deepEqual(pointsEvery([[-89.2, 13.7], [-89.2, 13.8]], 5000).map((p) => p.km), [5, 10]);
+  assert.equal(groupOf({ id: '1', label: 'Casco y correa', done: false }), 'equipo');
+  assert.equal(groupOf({ id: '2', label: 'Nivel de aceite', done: false }), 'moto');
+  assert.equal(reportCsv({ name: '=1+1', starts_on: '2026-12-01', ends_on: '2026-12-01', budget: 0, distance_km: 0, members: [], expenses: [], payments: [], stages: [], ride: { count: 0, km: 0, moving_s: 0 } }).includes(`"'=1+1"`), true);
 });

@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import AlertsCard from '../components/AlertsCard';
 import { Columns, Heading, Meter, Split, Tile } from '../components/charts';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { ago, formatDuration, formatKm } from '../lib/geo';
@@ -101,6 +102,7 @@ export default function HomeScreen() {
       {groupRide && <Button title="🏍️ Modo rodada activo: ver grupo" onPress={() => nav.navigate('Rodada', { id: groupRide })} />}
       <Button title="Iniciar recorrido" onPress={() => nav.navigate('Rodar')} />
       <Notice text={error} />
+      <AlertsCard />
 
       <Card>
         <Heading icon="activity" title="Mi actividad" />
@@ -142,6 +144,20 @@ export default function HomeScreen() {
         <Meter label="Mes anterior" value={formatKm(lastMonth)} part={lastMonth / monthMax} color={colors.muted} />
         {rides?.length === 0 && <Text style={s.muted}>Graba tu primer recorrido para ver tus estadísticas.</Text>}
       </Card>
+
+      <Pressable accessibilityRole="button" accessibilityLabel="Viajes y gastos" onPress={() => nav.navigate('Viajes')}>
+        <Card>
+          <Heading icon="briefcase" title="Viajes y gastos" />
+          <Text style={s.muted}>Etapas, presupuesto, gastos divididos e informe.</Text>
+        </Card>
+      </Pressable>
+
+      <Pressable accessibilityRole="button" accessibilityLabel="Mi garaje" onPress={() => nav.navigate('Mi garaje')}>
+        <Card>
+          <Heading icon="tool" title="Mi garaje" />
+          <Text style={s.muted}>Motos, mantenimiento y documentos.</Text>
+        </Card>
+      </Pressable>
 
       <Pressable accessibilityRole="button" accessibilityLabel="Retos y logros" onPress={() => nav.navigate('Retos')}>
         <Card>

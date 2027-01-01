@@ -42,6 +42,15 @@ Operativo en la web, pendiente de prueba con usuarios reales. Requiere `0010_com
 - Galería con las fotos de tus salidas (máximo las 10 más recientes); no hay fotos públicas.
 - Moderación mínima: con 3 denuncias el contenido se oculta. No hay panel de moderación.
 
+### Garaje, viajes, gastos e historial (Fase 2)
+Operativo en la web, probado con datos simulados; pendiente de prueba con usuarios reales. Requiere `0012_phase2.sql`.
+- Varias motos, recordatorios por km, historial con costos, vencimiento de documentos y suma de km grabados con confirmación.
+- Viajes de varios días con etapas y hospedaje, presupuesto (avisos al 80 % y 100 %), gastos con comprobante, reparto y pagos.
+- Informe final en PDF (diálogo de impresión) y CSV para Excel.
+- Rutas favoritas, importar y exportar GPX, paradas sugeridas.
+- Resumen anual, rutas frecuentes, paradas y reproducción de cada recorrido.
+- Pendiente: mapas sin conexión y reproducción del recorrido de todo el grupo (requiere guardar sus posiciones con permiso).
+
 ## Arquitectura
 
 ```
@@ -105,7 +114,7 @@ Cada usuario solo accede a sus filas. La ubicación en vivo se lee con `club_rid
 Requisitos: Node 22, cuenta en supabase.com, clave gratuita en openrouteservice.org y cuenta en expo.dev.
 
 1. `npm install`
-2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql`, `0009_road_reports.sql`, `0010_community.sql` y `0011_feed.sql`.
+2. Crea un proyecto en Supabase. En **SQL Editor** ejecuta `supabase/migrations/0001_init.sql` y luego `0002_delete_account.sql` y `0003_garage.sql`, `0004_live.sql`, `0005_events.sql`, `0006_event_destination.sql`, `0007_event_memories.sql`, `0008_ride_mode.sql`, `0009_road_reports.sql`, `0010_community.sql`, `0011_feed.sql` y `0012_phase2.sql`.
 3. Publica la función de rutas:
    ```
    npx supabase login
