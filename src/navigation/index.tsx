@@ -17,6 +17,7 @@ import NewEventScreen from '../screens/NewEventScreen';
 import HomeScreen from '../screens/HomeScreen';
 import AchievementsScreen from '../screens/AchievementsScreen';
 import GroupRideScreen from '../screens/GroupRideScreen';
+import RideReportScreen from '../screens/RideReportScreen';
 import { resumeGroupRide, stopLoop } from '../services/groupRide';
 import GarageScreen from '../screens/GarageScreen';
 import TripsScreen from '../screens/TripsScreen';
@@ -35,7 +36,7 @@ import { UserIdContext } from './session';
 
 export type RootStack = {
   Principal: { screen: string; params?: { invited: boolean } } | undefined; Checklist: undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
-  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string }; Rodada: { id: string }; Retos: undefined;
+  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; Retos: undefined;
   Comunidad: undefined; 'Ruta compartida': { id: string }; Viajes: undefined; Viaje: { id: string };
 };
 
@@ -127,6 +128,7 @@ export default function RootNavigator() {
           <Stack.Screen name="Viaje" component={TripScreen} />
           <Stack.Screen name="Salida" component={EventScreen} />
           <Stack.Screen name="Rodada" component={GroupRideScreen} options={{ title: 'Modo rodada' }} />
+          <Stack.Screen name="Informe rodada" component={RideReportScreen} options={{ title: 'Informe de participación' }} />
           <Stack.Screen name="Retos" component={AchievementsScreen} options={{ title: 'Retos y logros' }} />
           <Stack.Screen name="Comunidad" component={CommunityScreen} />
           <Stack.Screen name="Ruta compartida" component={SharedRouteScreen} />

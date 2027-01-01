@@ -2,7 +2,8 @@
 // El envío vive aquí (no en la pantalla) para seguir al cambiar de pestaña.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
-import { CheckIn, GroupRider, meters } from '../lib/group';
+import { CheckIn, GroupRider, Helper, meters } from '../lib/group';
+import type { RideReport } from '../lib/rideReport';
 import { supabase } from '../lib/supabase';
 import type { LngLat } from './routes';
 
@@ -144,4 +145,37 @@ export async function setRegroup(eventId: string, point: { name: string; lat: nu
 export async function removeFromRide(eventId: string, member: string) {
   const { error } = await supabase.rpc('remove_from_ride', { event: eventId, member });
   if (error) throw new Error('No se pudo retirar.');
+}
+
+export type RideExtra = {
+  can_manage: boolean; started_at: string | null; closed_at: string | null; started_by: string | null;
+  helpers: Helper[];
+  messages: { id: string; body: string; created_at: string; user_id: string; name: string }[];
+};
+
+/** null: sin acceso. undefined: no disponible ahora (sin conexión o falta la migración 0013). */
+export async function loadExtra(eventId: string): Promise<RideExtra | null | undefined> {
+  const { data, error } = await supabase.rpc('ride_extra', { event: eventId });
+  return error ? undefined : (data as RideExtra | null) ?? null;
+}
+
+export async function sendMessage(eventId: string, body: string) {
+  const { error } = await supabase.rpc('send_ride_message', { event: eventId, body: body.trim().slice(0, 200) });
+  if (error) throw new Error(error.message.includes('Demasiados') ? 'Se alcanzó el máximo de mensajes de esta rodada.' : 'No se pudo enviar el mensaje.');
+}
+
+export async function offerHelp(eventId: string, target: string | null) {
+  const { error } = await supabase.rpc('offer_help', { event: eventId, target });
+  if (error) throw new Error('No se pudo avisar. Puede que ya no necesite ayuda.');
+}
+
+export async function closeRide(eventId: string, closed: boolean) {
+  const { error } = await supabase.rpc('close_ride', { event: eventId, closed });
+  if (error) throw new Error(closed ? 'No se pudo cerrar la rodada.' : 'No se pudo reabrir la rodada.');
+}
+
+export async function loadReport(eventId: string): Promise<RideReport> {
+  const { data, error } = await supabase.rpc('ride_report', { event: eventId });
+  if (error || !data) throw new Error('El informe no está disponible. Solo lo ven quien organiza y el líder.');
+  return data as RideReport;
 }

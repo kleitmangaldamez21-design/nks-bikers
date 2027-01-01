@@ -2,7 +2,7 @@ export type PoiKind = 'fuel' | 'workshop' | 'stop';
 export type Poi = { id: string; kind: PoiKind; name: string; lngLat: [number, number] };
 
 /** Marca en el mapa: un lugar (color según tipo) o un motociclista. */
-export type MapPin = { id: string; name: string; lngLat: [number, number]; kind?: PoiKind; color?: string };
+export type MapPin = { id: string; name: string; lngLat: [number, number]; kind?: PoiKind; color?: string; label?: string };
 
 export const POI_LABEL: Record<PoiKind, string> = { fuel: 'Gasolineras', workshop: 'Talleres', stop: 'Paradas' };
 export const POI_COLOR: Record<PoiKind, string> = { fuel: '#2E9BFF', workshop: '#B36BFF', stop: '#4CCB7A' };

@@ -9,9 +9,13 @@ import { colors, MAP_STYLE, MAP_STYLE_LIGHT } from '../theme';
 const SAN_SALVADOR: LngLat = [-89.2182, 13.6929];
 
 /** Marcador plano: círculo con borde blanco. */
-function dot(color: string, size: number) {
+function dot(color: string, size: number, label?: string) {
   const el = document.createElement('div');
   el.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.3);cursor:pointer`;
+  if (label) {
+    el.textContent = label;
+    el.style.cssText += ';color:#fff;font:800 11px/1 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;box-sizing:content-box;text-shadow:0 0 3px rgba(0,0,0,.6)';
+  }
   return el;
 }
 
@@ -87,7 +91,7 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
   useEffect(() => {
     if (!map.current) return;
     const created = pois.map((p) => {
-      const marker = new maplibregl.Marker({ element: dot(p.color ?? POI_COLOR[p.kind!], 16) })
+      const marker = new maplibregl.Marker({ element: dot(p.color ?? POI_COLOR[p.kind!], p.label ? 20 : 16, p.label) })
         .setLngLat(p.lngLat).setPopup(new maplibregl.Popup().setText(p.name)).addTo(map.current!);
       marker.getElement().addEventListener('click', (e) => { e.stopPropagation(); marker.togglePopup(); });
       return marker;

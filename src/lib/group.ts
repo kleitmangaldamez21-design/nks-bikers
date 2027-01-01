@@ -61,7 +61,26 @@ export function separated(riders: GroupRider[], gapM: number, lostAfterS: number
 
 export type Alert = { key: string; userId: string; level: 'danger' | 'warn'; text: string };
 
-export function rideAlerts(riders: GroupRider[], o: { me: string; gapM: number; lostAfterS: number; leaderId: string | null }): Alert[] {
+export type Helper = { helper: string; target: string };
+
+const nameOf = (riders: GroupRider[], id: string) => riders.find((r) => r.user_id === id)?.name || 'Motociclista';
+
+/** Nombres de quienes dijeron "voy a ayudar" a esta persona. */
+export const helpersOf = (helpers: Helper[], riders: GroupRider[], target: string) =>
+  helpers.filter((h) => h.target === target).map((h) => nameOf(riders, h.helper));
+
+/** Resumen para quien organiza: quién falta por llegar, quién no ha activado y quién se fue. */
+export function tally(riders: GroupRider[]) {
+  const names = (test: (r: GroupRider) => boolean) => riders.filter(test).map((r) => r.name || 'Motociclista');
+  return {
+    onRoad: names((r) => r.status !== null && r.status !== 'arrived' && r.status !== 'left'),
+    arrived: names((r) => r.status === 'arrived'),
+    left: names((r) => r.status === 'left'),
+    inactive: names((r) => r.status === null),
+  };
+}
+
+export function rideAlerts(riders: GroupRider[], o: { me: string; gapM: number; lostAfterS: number; leaderId: string | null; helpers?: Helper[] }): Alert[] {
   const away = separated(riders, o.gapM, o.lostAfterS, o.leaderId);
   const out: Alert[] = [];
   const add = (r: GroupRider, kind: string, level: Alert['level'], text: string) =>
@@ -70,6 +89,9 @@ export function rideAlerts(riders: GroupRider[], o: { me: string; gapM: number; 
     const mine = r.user_id === o.me;
     const who = mine ? 'Tú' : r.name || 'Motociclista';
     const state = light(r, o.lostAfterS);
+    if (mine) for (const h of o.helpers?.filter((x) => x.target === o.me) ?? []) {
+      out.push({ key: `helping:${h.helper}`, userId: h.helper, level: 'warn', text: `${nameOf(riders, h.helper)} va a ayudarte.` });
+    }
     if (state === 'pending' || state === 'arrived') continue;
     if (state === 'left') { if (!mine) add(r, 'left', 'warn', `${who} se retiró de la rodada.`); continue; }
     if (state === 'sos') add(r, 'sos', 'danger', mine ? 'Pediste ayuda: tu grupo lo está viendo.' : `${who} necesita ayuda (SOS).`);

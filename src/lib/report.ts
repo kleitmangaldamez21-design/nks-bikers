@@ -38,7 +38,7 @@ function facts(d: ReportData): [string, string][] {
 }
 
 // Las celdas que empiezan como fórmula se neutralizan para que Excel no las ejecute.
-const cell = (v: string | number) => {
+export const cell = (v: string | number) => {
   const text = typeof v === 'number' ? String(v) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
   return `"${text.replace(/"/g, '""')}"`;
 };
@@ -55,9 +55,9 @@ export function reportCsv(d: ReportData): string {
   return '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
 }
 
-const escape = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const escape = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const table = (head: string[], rows: string[][]) => rows.length
+export const table = (head: string[], rows: string[][]) => rows.length
   ? `<table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${escape(c)}</td>`).join('')}</tr>`).join('')}</table>`
   : '<p>Sin registros.</p>';
 

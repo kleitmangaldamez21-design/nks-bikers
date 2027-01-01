@@ -1,5 +1,5 @@
 import { Camera, GeoJSONSource, Layer, Map, Marker, UserLocation } from '@maplibre/maplibre-react-native';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { bounds } from '../lib/geo';
 import { MapPin, POI_COLOR } from '../lib/poi';
 import { LngLat } from '../services/routes';
@@ -31,7 +31,9 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
       )}
       {pois.map((p) => (
         <Marker key={p.id} lngLat={p.lngLat}>
-          <View style={[st.dot, { backgroundColor: p.color ?? POI_COLOR[p.kind!] }]} />
+          <View style={[st.dot, { backgroundColor: p.color ?? POI_COLOR[p.kind!] }, !!p.label && st.labeled]}>
+            {!!p.label && <Text style={st.label}>{p.label}</Text>}
+          </View>
         </Marker>
       ))}
       {line.length > 1 && (
@@ -51,4 +53,6 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
 
 const st = StyleSheet.create({
   dot: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.primary, borderWidth: 3, borderColor: '#fff' },
+  labeled: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  label: { color: '#fff', fontWeight: '800', fontSize: 11 },
 });

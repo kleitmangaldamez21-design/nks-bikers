@@ -9,7 +9,7 @@ import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
 import WeatherCard from '../components/WeatherCard';
 import { confirm } from '../lib/confirm';
 import { alongLine, formatKm } from '../lib/geo';
-import { CheckIn, GroupRider, Light, light, meters, rideAlerts } from '../lib/group';
+import { CheckIn, GroupRider, Light, helpersOf, light, meters, rideAlerts, tally } from '../lib/group';
 import { mapLink, openExternal, whatsappLink } from '../lib/links';
 import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
@@ -22,6 +22,7 @@ import { colors, END_COLOR, WARNING_COLOR } from '../theme';
 const LOST_AFTER_S = 120;
 const GAPS: [number, string][] = [[500, '500 m'], [1000, '1 km'], [2000, '2 km']];
 const ARRIVE_M = 150;
+const QUICK = ['Paramos en la próxima gasolinera', 'Reagrupemos', 'Bajen la velocidad'];
 
 const LIGHTS: Record<Light, { color: string; text: string }> = {
   riding: { color: colors.success, text: 'en ruta' },
@@ -37,13 +38,17 @@ const away = (m: number) => (m < 950 ? `${Math.round(m / 10) * 10} m` : formatKm
 const since = (seconds: number) => (seconds < 60 ? 'ahora' : seconds < 3600 ? `hace ${Math.floor(seconds / 60)} min` : `hace ${Math.floor(seconds / 3600)} h`);
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+const time = (iso: string) => new Date(iso).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+
 const Pair = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', gap: 8 }}>{children}</View>;
 const Half = (props: Parameters<typeof Button>[0]) => <View style={{ flex: 1 }}><Button {...props} /></View>;
 
-export default function GroupRideScreen({ route }: NativeStackScreenProps<RootStack, 'Rodada'>) {
+export default function GroupRideScreen({ route, navigation }: NativeStackScreenProps<RootStack, 'Rodada'>) {
   const { id } = route.params;
   const userId = useUserId();
   const [state, setState] = useState<group.GroupState | null>();
+  const [extra, setExtra] = useState<group.RideExtra | null>(null);
+  const [message, setMessage] = useState('');
   const [sharing, setSharing] = useState(group.sharingStatus());
   const [gap, setGap] = useState(1000);
   const [selected, setSelected] = useState('');
@@ -57,8 +62,9 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
 
   const load = useCallback(async () => {
     try {
-      const next = await group.loadState(id);
+      const [next, more] = await Promise.all([group.loadState(id), group.loadExtra(id)]);
       setState(next);
+      if (more !== undefined) setExtra(more);
       setSharing(group.sharingStatus());
       setError('');
       if (!next && group.sharingStatus().eventId === id) await group.stopSharing(userId);
@@ -112,14 +118,28 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
     setSos(whatsappLink(`SOS: necesito ayuda. ${fix ? mapLink(fix.lat, fix.lon) : 'No pude obtener mi ubicación.'}`, await getSosContact(userId)));
   });
 
+  const send = (body: string) => run(async () => {
+    await group.sendMessage(id, body);
+    setMessage('');
+  });
+  const close = (pending: number) => confirm(
+    'Cerrar rodada',
+    `${pending ? `Aún hay ${pending} en camino. ` : ''}Todos dejarán de compartir su ubicación y se borrarán las posiciones del grupo.`,
+    'Cerrar',
+    () => run(() => group.closeRide(id, true)),
+  );
+  const openReport = () => navigation.navigate('Informe rodada', { id });
+
   const riders = state?.riders ?? [];
   const me = riders.find((r) => r.user_id === userId);
   const active = !!me?.status && me.status !== 'arrived' && me.status !== 'left';
-  const alerts = state && active
-    ? rideAlerts(riders, { me: userId, gapM: gap, lostAfterS: LOST_AFTER_S, leaderId: state.leader_id }) : [];
+  const helpers = extra?.helpers ?? [];
+  const messages = extra?.messages ?? [];
+  const alerts = state && (active || extra?.can_manage)
+    ? rideAlerts(riders, { me: userId, gapM: gap, lostAfterS: LOST_AFTER_S, leaderId: state.leader_id, helpers }) : [];
 
   // Vibra solo cuando aparece un aviso nuevo.
-  const keys = alerts.map((a) => a.key).join();
+  const keys = [...alerts.map((a) => a.key), ...(state ? messages.filter((m) => m.user_id !== userId).map((m) => `msg:${m.id}`) : [])].join();
   useEffect(() => {
     const next = keys ? keys.split(',') : [];
     if (next.some((k) => !known.current.has(k))) Vibration.vibrate([300, 150, 300]);
@@ -131,7 +151,18 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
       <ScrollView style={s.screen} contentContainerStyle={s.content}>
         <Notice text={error} />
         <Notice text={info} tone="success" />
-        {state === undefined ? <Text style={s.muted}>Cargando…</Text> : (
+        {state === undefined ? <Text style={s.muted}>Cargando…</Text> : extra?.closed_at ? (
+          <>
+            <Text style={s.title}>La rodada fue cerrada</Text>
+            <Text style={s.text}>Ya no se comparte la ubicación. Si estabas grabando tu recorrido, termínalo en la pestaña Rodar.</Text>
+            {extra.can_manage && (
+              <>
+                <Button title="Informe de participación" onPress={openReport} />
+                <Button title="Reabrir rodada" variant="ghost" disabled={busy} onPress={() => run(() => group.closeRide(id, false))} />
+              </>
+            )}
+          </>
+        ) : (
           <>
             <Text style={s.title}>Nadie se queda atrás</Text>
             <Text style={s.text}>Al activar el modo rodada se enciende a la vez:</Text>
@@ -163,6 +194,9 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
   const roles = (r: GroupRider) => [state.leader_id === r.user_id && 'Líder', state.sweeper_id === r.user_id && 'Cierre',
     last === r.user_id && 'va de último'].filter(Boolean).join(' · ');
 
+  const status = tally(riders);
+  const helping = helpers.find((h) => h.helper === userId)?.target;
+
   const detail = (r: GroupRider, l: Light) => [
     LIGHTS[l].text,
     r.status === 'fuel' ? 'necesita combustible' : r.status === 'mechanic' ? 'falla mecánica' : '',
@@ -181,6 +215,7 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
             ...hazardPins(road.reports),
             ...lit.filter((x) => x.r.lat !== null).map((x) => ({
               id: x.r.user_id, name: `${x.r.name || 'Motociclista'} · ${LIGHTS[x.l].text}`,
+              label: state.leader_id === x.r.user_id ? 'L' : state.sweeper_id === x.r.user_id ? 'C' : undefined,
               lngLat: [x.r.lon!, x.r.lat!] as [number, number], color: LIGHTS[x.l].color,
             })),
             ...(state.dest_lat !== null ? [{ id: 'end', name: `Llegada: ${state.dest_name}`, lngLat: [state.dest_lon!, state.dest_lat] as [number, number], color: END_COLOR }] : []),
@@ -204,6 +239,22 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
             <Text style={s.text}>{a.level === 'danger' ? '🔴 ' : '⚠️ '}{a.text}</Text>
           </Pressable>
         ))}
+
+        {extra && (messages.length > 0 || extra.can_manage) && (
+          <Card>
+            <Text style={s.muted}>Mensajes al grupo</Text>
+            {messages.map((m) => (
+              <Text key={m.id} style={s.text}>📣 {m.body} <Text style={s.muted}>· {m.name || 'Motociclista'}, {time(m.created_at)}</Text></Text>
+            ))}
+            {extra.can_manage && (
+              <>
+                {QUICK.map((q) => <Button key={q} variant="ghost" title={q} disabled={busy} onPress={() => send(q)} />)}
+                <Field label="Escribir mensaje" value={message} onChangeText={setMessage} maxLength={200} />
+                <Button title="Enviar al grupo" disabled={busy || !message.trim()} onPress={() => send(message)} />
+              </>
+            )}
+          </Card>
+        )}
 
         <HazardList hazards={road.hazards} onChange={road.reload} alert={active} />
         {mine && <WeatherCard title="Clima cercano" onlyWarnings points={[
@@ -267,7 +318,20 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
             {count('riding', 'stopped', 'sos')} en ruta · {count('arrived')} llegaron · {riders.length} confirmados
           </Text>
           <Text style={s.muted}>🟢 en ruta  🟡 detenido  🔴 SOS  ⚪ sin señal  🔵 llegó</Text>
+          <Text style={s.muted}>En el mapa: L es el líder y C el cierre.</Text>
         </Card>
+        {extra?.can_manage && (
+          <Card style={{ borderColor: colors.primary }}>
+            <Text style={s.text}>Panel del organizador</Text>
+            {extra.started_at && <Text style={s.muted}>Inició {extra.started_by || 'Motociclista'} a las {time(extra.started_at)}</Text>}
+            <Text style={s.muted}>Faltan por llegar ({status.onRoad.length}): {status.onRoad.join(', ') || 'nadie'}</Text>
+            <Text style={s.muted}>Sin activar ({status.inactive.length}): {status.inactive.join(', ') || 'nadie'}</Text>
+            {status.left.length > 0 && <Text style={s.muted}>Se retiraron: {status.left.join(', ')}</Text>}
+            {!!last && <Text style={s.muted}>Va de último: {riders.find((r) => r.user_id === last)?.name || 'Motociclista'}</Text>}
+            <Button title="Informe de participación" variant="ghost" onPress={openReport} />
+            <Button title="Cerrar rodada" variant="danger" disabled={busy} onPress={() => close(status.onRoad.length)} />
+          </Card>
+        )}
         <Field label="Buscar participante" value={query} onChangeText={setQuery} maxLength={60} />
         {lit.filter((x) => normalize(`${x.r.name} ${x.r.bike}`).includes(normalize(query.trim()))).map(({ r, l }) => (
           <Card key={r.user_id} style={r.user_id === selected ? { borderColor: colors.primary } : undefined}>
@@ -278,8 +342,15 @@ export default function GroupRideScreen({ route }: NativeStackScreenProps<RootSt
                 <Text style={s.text}>{r.name || 'Motociclista'}{r.user_id === userId ? ' (tú)' : ''}{r.bike ? ` · ${r.bike}` : ''}</Text>
                 {!!roles(r) && <Text style={[s.muted, { color: colors.primary, fontWeight: '700' }]}>{roles(r)}</Text>}
                 <Text style={s.muted}>{detail(r, l)}</Text>
+                {helpersOf(helpers, riders, r.user_id).length > 0 && (
+                  <Text style={[s.muted, { color: colors.success }]}>Van a ayudar: {helpersOf(helpers, riders, r.user_id).join(', ')}</Text>
+                )}
               </View>
             </Pressable>
+            {extra && active && r.user_id !== userId && (r.status === 'fuel' || r.status === 'mechanic' || r.status === 'help') && (
+              <Button title={helping === r.user_id ? 'Ya no puedo ayudar' : 'Voy a ayudar'} variant={helping === r.user_id ? 'ghost' : 'primary'}
+                disabled={busy} onPress={() => run(() => group.offerHelp(id, helping === r.user_id ? null : r.user_id))} />
+            )}
             {state.is_owner && r.user_id === selected && (
               <>
                 <Pair>

@@ -15,6 +15,7 @@ import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
 import { answerEvent, deleteEvent, getEvent, invitation, RideEvent, when } from '../services/events';
 import { removeEventPhotos } from '../services/memories';
+import { loadExtra } from '../services/groupRide';
 import type { SavedRoute } from '../services/routes';
 import { END_COLOR, START_COLOR } from '../theme';
 
@@ -23,10 +24,14 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
   const userId = useUserId();
   const [event, setEvent] = useState<RideEvent | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hasReport, setHasReport] = useState(false);
   const [error, setError] = useState('');
 
   const load = useCallback(() => getEvent(id).then(setEvent).catch((e) => setError(errorText(e))), [id]);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    load();
+    loadExtra(id).then((x) => setHasReport(!!x?.can_manage && !!x.started_at));
+  }, [id, load]));
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setError('');
@@ -101,6 +106,7 @@ export default function EventScreen({ route, navigation }: NativeStackScreenProp
           <Text style={s.muted}>Confirmados ({event.riders.length})</Text>
           {event.riders.map((name, i) => <Text key={i} style={s.text}>{name || 'Motociclista'}</Text>)}
         </Card>
+        {hasReport && <Button title="Informe de participación" variant="ghost" onPress={() => navigation.navigate('Informe rodada', { id })} />}
         {event.my_going && (
           <EventMemories eventId={id} userId={userId} isOwner={event.is_owner} started={Date.parse(event.starts_at) <= Date.now()} />
         )}

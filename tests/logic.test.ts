@@ -11,7 +11,8 @@ import { defaultChecklist, mergeChecklist } from '../src/lib/checklist';
 import { kmLeft, serviceTone } from '../src/lib/garage';
 import { parsePois, poiQuery, sample } from '../src/lib/poi';
 import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversine, rideStats, simplify, TrackPoint } from '../src/lib/geo';
-import { GroupRider, light, rideAlerts, separated } from '../src/lib/group';
+import { GroupRider, helpersOf, light, rideAlerts, separated, tally } from '../src/lib/group';
+import { counts, outcome, RideReport, rideReportCsv, rideReportHtml } from '../src/lib/rideReport';
 import { conditionsAt } from '../src/lib/weather';
 import { relevant, Report } from '../src/lib/hazards';
 import { achievements, completedRoute, monthChallenges, reached } from '../src/lib/achievements';
@@ -266,4 +267,28 @@ test('fechas, GPX, paradas, rutas frecuentes y checklist', () => {
   assert.equal(groupOf({ id: '1', label: 'Casco y correa', done: false }), 'equipo');
   assert.equal(groupOf({ id: '2', label: 'Nivel de aceite', done: false }), 'moto');
   assert.equal(reportCsv({ name: '=1+1', starts_on: '2026-12-01', ends_on: '2026-12-01', budget: 0, distance_km: 0, members: [], expenses: [], payments: [], stages: [], ride: { count: 0, km: 0, moving_s: 0 } }).includes(`"'=1+1"`), true);
+});
+
+test('control de rodada: quién ayuda, quién falta e informe', () => {
+  const rider = (user_id: string, name: string, status: GroupRider['status']): GroupRider =>
+    ({ user_id, name, bike: '', status, lat: null, lon: null, speed_kmh: null, battery: null, age_s: null, still_s: null });
+  const riders = [rider('a', 'Ana', 'help'), rider('b', 'Beto', 'ok'), rider('c', 'Carla', 'arrived'), rider('d', 'Dani', null)];
+  const helpers = [{ helper: 'b', target: 'a' }];
+  assert.deepEqual(helpersOf(helpers, riders, 'a'), ['Beto']);
+  assert.deepEqual(tally(riders), { onRoad: ['Ana', 'Beto'], arrived: ['Carla'], left: [], inactive: ['Dani'] });
+  const alerts = rideAlerts(riders, { me: 'a', gapM: 1000, lostAfterS: 120, leaderId: null, helpers });
+  assert.ok(alerts.some((x) => x.text === 'Beto va a ayudarte.'));
+
+  const report: RideReport = {
+    title: '<b>Ruta</b>', starts_at: '2027-01-01T14:00:00Z', started_at: null, closed_at: null, started_by: null,
+    riders: [
+      { name: '=1+1', status: 'arrived', joined_at: null, finished_at: null },
+      { name: 'B', status: null, joined_at: null, finished_at: null },
+    ],
+    log: [{ name: 'B', status: 'help', at: '2027-01-01T15:00:00Z' }],
+  };
+  assert.deepEqual(counts(report), { total: 2, activated: 1, arrived: 1, left: 0, helps: 1 });
+  assert.equal(outcome('ok'), 'Sin confirmar llegada');
+  assert.ok(rideReportCsv(report).includes(`"'=1+1"`));
+  assert.ok(!rideReportHtml(report).includes('<b>Ruta'));
 });
