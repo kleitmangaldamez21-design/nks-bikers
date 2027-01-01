@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { CheckIn, GroupRider, Helper, meters } from '../lib/group';
 import type { RideReport } from '../lib/rideReport';
+import { eventIncidents } from './family';
 import { supabase } from '../lib/supabase';
 import type { LngLat } from './routes';
 
@@ -31,14 +32,14 @@ let sending = false;
 /** Estado del envío, para mostrarlo en pantalla. */
 export const sharingStatus = () => ({ eventId: current?.eventId ?? null, lastFix, lastSentAt, problem });
 
-async function batteryLevel(): Promise<number | null> {
+export async function batteryLevel(): Promise<number | null> {
   try {
     const battery = await (globalThis.navigator as any)?.getBattery?.();
     return battery ? Math.round(battery.level * 100) : null; // iPhone no lo permite desde el navegador
   } catch { return null; }
 }
 
-function position(): Promise<Location.LocationObject> {
+export function position(): Promise<Location.LocationObject> {
   return Promise.race([
     Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 12000)),
@@ -177,5 +178,5 @@ export async function closeRide(eventId: string, closed: boolean) {
 export async function loadReport(eventId: string): Promise<RideReport> {
   const { data, error } = await supabase.rpc('ride_report', { event: eventId });
   if (error || !data) throw new Error('El informe no está disponible. Solo lo ven quien organiza y el líder.');
-  return data as RideReport;
+  return { ...(data as RideReport), incidents: await eventIncidents(eventId) };
 }

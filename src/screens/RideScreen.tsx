@@ -12,9 +12,12 @@ import WeatherCard from '../components/WeatherCard';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { confirm } from '../lib/confirm';
 import { alongLine, etaSeconds, formatDuration, formatKm, rideStats, TrackPoint } from '../lib/geo';
-import { mapLink, openExternal, whatsappLink } from '../lib/links';
+import { mapLink } from '../lib/links';
 import { activeGroupRide, checkIn } from '../services/groupRide';
-import { getSosContact } from '../services/sos';
+import ContactButtons from '../components/ContactButtons';
+import type { Contact } from '../lib/family';
+import { familySos } from '../services/family';
+import { getContacts } from '../services/sos';
 import { useUserId } from '../navigation/session';
 import { publishLive, stopPublishing } from '../services/live';
 import { finishRide } from '../services/rides';
@@ -42,7 +45,7 @@ export default function RideScreen() {
   const [groupRide, setGroupRide] = useState<string | null>(null);
   const [here, setHere] = useState<[number, number] | null>(null);
   const [reporting, setReporting] = useState(false);
-  const [sos, setSos] = useState<{ url: string; contact: string; text: string } | null>(null);
+  const [sos, setSos] = useState<{ contacts: Contact[]; text: string } | null>(null);
 
   useFocusEffect(useCallback(() => { activeGroupRide(userId).then(setGroupRide); }, [userId]));
 
@@ -131,8 +134,8 @@ export default function RideScreen() {
     // En modo rodada, el grupo también ve la alerta.
     const groupRide = await activeGroupRide(userId);
     if (groupRide) await checkIn(userId, groupRide, 'help').catch(() => {});
-    const contact = await getSosContact(userId);
-    setSos({ url: whatsappLink(text, contact), contact, text });
+    familySos(true);
+    setSos({ contacts: await getContacts(userId), text });
   });
 
   // Posición para reportes y clima cuando no se está grabando (sin pedir permiso nuevo).
@@ -187,6 +190,7 @@ export default function RideScreen() {
       </View>
       <ScrollView style={{ flexGrow: 0, maxHeight: '55%' }} contentContainerStyle={s.content}>
         {groupRide && <Button title="🏍️ Modo rodada activo: ver grupo" onPress={() => nav.navigate('Rodada', { id: groupRide })} />}
+        <Button title="Seguridad y familia" variant="ghost" onPress={() => nav.navigate('Seguridad')} />
         {reporting && <ReportForm moving={!!ride && !ride.pausedAt && speed > 10}
           onDone={(sent) => { setReporting(false); if (sent) { setInfo('Reporte enviado. Gracias por avisar.'); reload(); } }} />}
         {ride && road}
@@ -194,10 +198,10 @@ export default function RideScreen() {
           <Card>
             <Text style={s.text}>{sos.text}</Text>
             <Text style={s.muted}>
-              {sos.contact ? `Para +${sos.contact}.` : 'Elige el contacto en WhatsApp (puedes fijar uno en Perfil).'} Debes tocar enviar en WhatsApp. No avisa a servicios de emergencia.
+              Debes tocar enviar en WhatsApp. No avisa a servicios de emergencia.
             </Text>
-            <Button title="Enviar por WhatsApp" onPress={() => openExternal(sos.url)} />
-            <Button title="Cancelar" variant="ghost" onPress={() => setSos(null)} />
+            <ContactButtons contacts={sos.contacts} text={sos.text} />
+            <Button title="Cancelar" variant="ghost" onPress={() => { setSos(null); familySos(false); }} />
           </Card>
         )}
         {progress && eta && (progress.off_m > 100

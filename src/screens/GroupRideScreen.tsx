@@ -4,18 +4,21 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Pressable, ScrollView, Text, Vibration, View } from 'react-native';
 import BikeMap from '../components/BikeMap';
 import { HazardList, hazardPins, useHazards } from '../components/Hazards';
+import ContactButtons from '../components/ContactButtons';
 import PlacePicker from '../components/PlacePicker';
 import { Button, Card, Field, Notice, errorText, s } from '../components/ui';
 import WeatherCard from '../components/WeatherCard';
 import { confirm } from '../lib/confirm';
 import { alongLine, formatKm } from '../lib/geo';
 import { CheckIn, GroupRider, Light, helpersOf, light, meters, rideAlerts, tally } from '../lib/group';
-import { mapLink, openExternal, whatsappLink } from '../lib/links';
+import type { Contact } from '../lib/family';
+import { mapLink, openExternal } from '../lib/links';
 import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
 import * as group from '../services/groupRide';
 import { finishRide } from '../services/rides';
-import { getSosContact } from '../services/sos';
+import { endLink, familySos } from '../services/family';
+import { getContacts } from '../services/sos';
 import { getActiveRide, startRide } from '../services/tracking';
 import { colors, END_COLOR, WARNING_COLOR } from '../theme';
 
@@ -54,7 +57,8 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
   const [selected, setSelected] = useState('');
   const [query, setQuery] = useState('');
   const [picking, setPicking] = useState(false);
-  const [sos, setSos] = useState('');
+  const [sos, setSos] = useState<{ contacts: Contact[]; text: string } | null>(null);
+  const [arrival, setArrival] = useState<Contact[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -102,7 +106,12 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
       await group.checkIn(userId, id, status);
       const active = await getActiveRide();
       const saved = active?.userId === userId ? await finishRide(active) : null;
-      setSos('');
+      setSos(null);
+      familySos(false);
+      if (status === 'arrived') {
+        await endLink(userId, true).catch(() => {});
+        setArrival(await getContacts(userId));
+      }
       setInfo(saved ? `Recorrido guardado: ${formatKm(saved.distance_m)}.` : '');
     }),
   );
@@ -113,9 +122,13 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
 
   const report = (status: CheckIn) => run(async () => {
     await group.checkIn(userId, id, status);
-    if (status !== 'help') return setSos('');
+    familySos(status === 'help');
+    if (status !== 'help') return setSos(null);
     const fix = group.sharingStatus().lastFix;
-    setSos(whatsappLink(`SOS: necesito ayuda. ${fix ? mapLink(fix.lat, fix.lon) : 'No pude obtener mi ubicación.'}`, await getSosContact(userId)));
+    setSos({
+      contacts: await getContacts(userId),
+      text: `SOS: necesito ayuda. ${fix ? mapLink(fix.lat, fix.lon) : 'No pude obtener mi ubicación.'}`,
+    });
   });
 
   const send = (body: string) => run(async () => {
@@ -146,11 +159,19 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
     known.current = new Set(next);
   }, [keys]);
 
+  const arrivalCard = arrival && (
+    <Card>
+      <Text style={s.text}>Avisa que llegaste bien</Text>
+      <ContactButtons contacts={arrival} text="Llegué bien. (Nk's Bikers)" />
+    </Card>
+  );
+
   if (!state) {
     return (
       <ScrollView style={s.screen} contentContainerStyle={s.content}>
         <Notice text={error} />
         <Notice text={info} tone="success" />
+        {arrivalCard}
         {state === undefined ? <Text style={s.muted}>Cargando…</Text> : extra?.closed_at ? (
           <>
             <Text style={s.title}>La rodada fue cerrada</Text>
@@ -233,6 +254,7 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
             : sharing.problem || (sharing.lastSentAt ? `Compartiendo · enviada ${since((Date.now() - sharing.lastSentAt) / 1000)}` : 'Buscando tu ubicación…')}
         </Text>
 
+        {arrivalCard}
         {alerts.map((a) => (
           <Pressable key={a.key} accessibilityRole="alert" onPress={() => setSelected(a.userId)}
             style={{ borderLeftWidth: 5, borderColor: a.level === 'danger' ? colors.danger : WARNING_COLOR, backgroundColor: colors.soft, borderRadius: 12, padding: 14 }}>
@@ -289,7 +311,7 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
             {!!sos && (
               <>
                 <Text style={s.muted}>Tu grupo ya ve la alerta. No avisa a servicios de emergencia.</Text>
-                <Button title="Enviar también por WhatsApp" onPress={() => openExternal(sos)} />
+                <ContactButtons contacts={sos.contacts} text={sos.text} />
               </>
             )}
             <Pair>
@@ -367,6 +389,7 @@ export default function GroupRideScreen({ route, navigation }: NativeStackScreen
           </Card>
         ))}
 
+        <Button title="Seguridad y familia" variant="ghost" onPress={() => navigation.navigate('Seguridad', { event: id })} />
         <Text style={s.muted}>Avisar separación a más de:</Text>
         <Pair>
           {GAPS.map(([m, label]) => <Half key={m} title={label} variant={gap === m ? 'primary' : 'ghost'} onPress={() => setGap(m)} />)}

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { downloadText, printHtml } from '../lib/download';
+import { INCIDENTS } from '../lib/family';
 import { RideReport, clock, counts, day, eventText, outcome, rideReportCsv, rideReportHtml } from '../lib/rideReport';
 import type { RootStack } from '../navigation';
 import { loadReport } from '../services/groupRide';
@@ -43,6 +44,14 @@ export default function RideReportScreen({ route }: NativeStackScreenProps<RootS
         <Card>
           <Text style={s.text}>Bitácora de avisos</Text>
           {report.log.map((l, i) => <Text key={i} style={s.muted}>{clock(l.at)} · {l.name || 'Motociclista'}: {eventText(l.status)}</Text>)}
+        </Card>
+      )}
+      {!!report.incidents?.length && (
+        <Card>
+          <Text style={s.text}>Incidentes registrados</Text>
+          {report.incidents.map((x, i) => (
+            <Text key={i} style={s.muted}>{clock(x.at)} · {x.name || 'Motociclista'}: {INCIDENTS[x.kind]}{x.note ? ` · ${x.note}` : ''}</Text>
+          ))}
         </Card>
       )}
       <Button title="Guardar como PDF" onPress={safely(() => printHtml(rideReportHtml(report)))} />

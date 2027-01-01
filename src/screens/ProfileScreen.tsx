@@ -12,7 +12,7 @@ import { useUserId } from '../navigation/session';
 import { activeGroupRide, checkIn, stopSharing } from '../services/groupRide';
 import { setSharing } from '../services/live';
 import { deleteAccount } from '../services/account';
-import { getSosContact, setSosContact } from '../services/sos';
+import { endLink } from '../services/family';
 import { getActiveRide } from '../services/tracking';
 
 const THEMES: [ThemeMode, string][] = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']];
@@ -25,9 +25,6 @@ export default function ProfileScreen() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
-  const [contact, setContact] = useState('');
-
-  useEffect(() => { getSosContact(userId).then(setContact); }, [userId]);
 
   useEffect(() => {
     supabase.from('profiles').select('display_name, bike').eq('id', userId).single().then(({ data, error: err }) => {
@@ -49,6 +46,7 @@ export default function ProfileScreen() {
     await setSharing(userId, false).catch(() => {});
     const groupRide = await activeGroupRide(userId);
     if (groupRide) await checkIn(userId, groupRide, 'left').catch(() => stopSharing(userId));
+    await endLink(userId, false).catch(() => {});
     await supabase.auth.signOut();
   }
 
@@ -70,15 +68,7 @@ export default function ProfileScreen() {
       <Notice text={error} />
       <Notice text={info} tone="success" />
       <Button title="Guardar" onPress={save} disabled={!loaded} />
-      <Field label="Contacto de emergencia (WhatsApp con código de país)" value={contact} onChangeText={setContact}
-        keyboardType="phone-pad" placeholder="+503 7000 0000" maxLength={20} />
-      <Text style={s.muted}>Se guarda solo en este dispositivo y lo usa el botón SOS.</Text>
-      <Button title="Guardar contacto" variant="ghost" onPress={async () => {
-        setError(''); setInfo('');
-        const saved = await setSosContact(userId, contact);
-        if (saved === null) return setError('Escribe el número completo, con código de país.');
-        setContact(saved); setInfo(saved ? 'Contacto de emergencia guardado.' : 'Contacto de emergencia eliminado.');
-      }} />
+      <Button title="Seguridad y familia" variant="ghost" onPress={() => nav.navigate('Seguridad')} />
       {canChooseTheme && (
         <View style={{ gap: 6 }}>
           <Text style={s.muted}>Apariencia</Text>

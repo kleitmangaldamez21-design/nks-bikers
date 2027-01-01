@@ -12,6 +12,7 @@ import { kmLeft, serviceTone } from '../src/lib/garage';
 import { parsePois, poiQuery, sample } from '../src/lib/poi';
 import { ago, alongLine, bounds, cleanTrack, etaSeconds, formatDuration, haversine, rideStats, simplify, TrackPoint } from '../src/lib/geo';
 import { GroupRider, helpersOf, light, rideAlerts, separated, tally } from '../src/lib/group';
+import { familyUrl, tokenFromHash, withContact } from '../src/lib/family';
 import { counts, outcome, RideReport, rideReportCsv, rideReportHtml } from '../src/lib/rideReport';
 import { conditionsAt } from '../src/lib/weather';
 import { relevant, Report } from '../src/lib/hazards';
@@ -291,4 +292,19 @@ test('control de rodada: quién ayuda, quién falta e informe', () => {
   assert.equal(outcome('ok'), 'Sin confirmar llegada');
   assert.ok(rideReportCsv(report).includes(`"'=1+1"`));
   assert.ok(!rideReportHtml(report).includes('<b>Ruta'));
+});
+
+test('enlace familiar y contactos de emergencia', () => {
+  const token = 'a'.repeat(64);
+  const url = familyUrl('https://x.io/app/?a=1#b', token);
+  assert.equal(url, `https://x.io/app/#seguir=${token}`);
+  assert.equal(tokenFromHash(new URL(url).hash), token);
+  assert.equal(tokenFromHash('#type=recovery'), null);
+  assert.equal(tokenFromHash('#seguir=abc'), null);
+  let list = withContact([], ' Ana ', '+503 7000-0000');
+  assert.deepEqual(list, [{ name: 'Ana', phone: '50370000000' }]);
+  assert.equal(withContact(list, 'Ana M', '50370000000').length, 1);
+  assert.throws(() => withContact(list, 'x', '123'));
+  for (let i = 1; i < 5; i++) list = withContact(list, '', `5037000000${i}`);
+  assert.throws(() => withContact(list, '', '50379999999'));
 });

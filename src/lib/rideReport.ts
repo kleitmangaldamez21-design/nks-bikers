@@ -1,4 +1,5 @@
 // Informe de participación de una rodada: quién fue, a qué hora llegó y qué pasó.
+import { INCIDENTS, IncidentKind } from './family';
 import type { CheckIn } from './group';
 import { cell, escape, table } from './report';
 
@@ -6,6 +7,7 @@ export type RideReport = {
   title: string; starts_at: string; started_at: string | null; closed_at: string | null; started_by: string | null;
   riders: { name: string; status: CheckIn | 'removed' | null; joined_at: string | null; finished_at: string | null }[];
   log: { name: string; status: string; at: string }[];
+  incidents?: { name: string; kind: IncidentKind; note: string; at: string }[];
 };
 
 const who = (name: string) => name || 'Motociclista';
@@ -51,9 +53,11 @@ const riderRows = (d: RideReport) => d.riders.map((r) => [who(r.name), outcome(r
 const logRows = (d: RideReport) => d.log.map((l) => [clock(l.at), who(l.name), eventText(l.status)]);
 const RIDER_HEAD = ['Participante', 'Resultado', 'Activó', 'Terminó'];
 const LOG_HEAD = ['Hora', 'Participante', 'Aviso'];
+const incidentRows = (d: RideReport) => (d.incidents ?? []).map((i) => [clock(i.at), who(i.name), INCIDENTS[i.kind], i.note]);
+const INCIDENT_HEAD = ['Hora', 'Participante', 'Incidente', 'Detalle'];
 
 export function rideReportCsv(d: RideReport): string {
-  const rows = [['Informe de participación', d.title], ...facts(d), [], RIDER_HEAD, ...riderRows(d), [], LOG_HEAD, ...logRows(d)];
+  const rows = [['Informe de participación', d.title], ...facts(d), [], RIDER_HEAD, ...riderRows(d), [], LOG_HEAD, ...logRows(d), [], INCIDENT_HEAD, ...incidentRows(d)];
   return '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
 }
 
@@ -65,5 +69,6 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:5p
 ${table(['Dato', 'Valor'], facts(d))}
 <h2>Participantes</h2>${table(RIDER_HEAD, riderRows(d))}
 <h2>Bitácora de avisos</h2>${table(LOG_HEAD, logRows(d))}
+<h2>Incidentes registrados</h2>${table(INCIDENT_HEAD, incidentRows(d))}
 </body></html>`;
 }

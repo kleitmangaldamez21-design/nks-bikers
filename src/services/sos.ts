@@ -1,15 +1,18 @@
-// El contacto de emergencia queda solo en el dispositivo.
+// Los contactos de emergencia quedan solo en el dispositivo.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Contact } from '../lib/family';
 
-const key = (userId: string) => `sos:contact:${userId}`;
+const key = (userId: string) => `sos:contacts:${userId}`;
+const oldKey = (userId: string) => `sos:contact:${userId}`; // versión con un solo número
 
-export const getSosContact = async (userId: string) => (await AsyncStorage.getItem(key(userId))) ?? '';
+export async function getContacts(userId: string): Promise<Contact[]> {
+  const raw = await AsyncStorage.getItem(key(userId));
+  if (raw) return JSON.parse(raw) as Contact[];
+  const phone = await AsyncStorage.getItem(oldKey(userId));
+  return phone ? [{ name: '', phone }] : [];
+}
 
-/** Guarda solo los dígitos. Vacío lo elimina; null si el número no es válido. */
-export async function setSosContact(userId: string, phone: string): Promise<string | null> {
-  const digits = phone.replace(/\D/g, '');
-  if (digits && (digits.length < 8 || digits.length > 15)) return null;
-  if (digits) await AsyncStorage.setItem(key(userId), digits);
-  else await AsyncStorage.removeItem(key(userId));
-  return digits;
+export async function saveContacts(userId: string, list: Contact[]) {
+  await AsyncStorage.setItem(key(userId), JSON.stringify(list));
+  await AsyncStorage.removeItem(oldKey(userId));
 }

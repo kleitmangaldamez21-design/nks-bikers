@@ -1,7 +1,7 @@
 import { ComponentProps, useEffect, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNavigationContainerRef, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -17,6 +17,10 @@ import NewEventScreen from '../screens/NewEventScreen';
 import HomeScreen from '../screens/HomeScreen';
 import AchievementsScreen from '../screens/AchievementsScreen';
 import GroupRideScreen from '../screens/GroupRideScreen';
+import FamilyViewScreen from '../screens/FamilyViewScreen';
+import SafetyScreen from '../screens/SafetyScreen';
+import { resumeLink, stopLinkLoop } from '../services/family';
+import { tokenFromHash } from '../lib/family';
 import RideReportScreen from '../screens/RideReportScreen';
 import { resumeGroupRide, stopLoop } from '../services/groupRide';
 import GarageScreen from '../screens/GarageScreen';
@@ -36,11 +40,14 @@ import { UserIdContext } from './session';
 
 export type RootStack = {
   Principal: { screen: string; params?: { invited: boolean } } | undefined; Checklist: undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
-  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; Retos: undefined;
+  Perfil: undefined; 'Nueva salida': undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; Seguridad: { event?: string } | undefined; Retos: undefined;
   Comunidad: undefined; 'Ruta compartida': { id: string }; Viajes: undefined; Viaje: { id: string };
 };
 
 const navigation = createNavigationContainerRef<RootStack>();
+
+// Enlace para la familia: se ve sin cuenta.
+const followToken = Platform.OS === 'web' ? tokenFromHash(window.location.hash) : null;
 
 const LAST_USER = 'auth:last-user';
 const Stack = createNativeStackNavigator<RootStack>();
@@ -92,6 +99,7 @@ export default function RootNavigator() {
           setUserId(session.user.id);
         } else if (event === 'SIGNED_OUT') {
           stopLoop();
+          stopLinkLoop();
           await AsyncStorage.removeItem(LAST_USER);
           setUserId(null);
         } else if (event === 'INITIAL_SESSION') {
@@ -103,11 +111,16 @@ export default function RootNavigator() {
   }, []);
 
   // Si la app se cerró en modo rodada, se vuelve a compartir al abrirla.
-  useEffect(() => { if (userId) resumeGroupRide(userId).catch(() => {}); }, [userId]);
+  useEffect(() => {
+    if (!userId || followToken) return;
+    resumeGroupRide(userId).catch(() => {});
+    resumeLink(userId).catch(() => {});
+  }, [userId]);
 
   if (!isConfigured) {
     return <View style={[s.screen, s.content, { justifyContent: 'center' }]}><Text style={s.title}>Falta configurar Supabase</Text><Text style={s.text}>Completa el archivo .env (ver README) y reinicia la app.</Text></View>;
   }
+  if (followToken) return <FamilyViewScreen token={followToken} />;
   if (userId === undefined) return <View style={[s.screen, { justifyContent: 'center' }]}><ActivityIndicator color={colors.primary} /></View>;
   if (!userId) return <AuthScreen />;
   if (recovering) return <NewPasswordScreen onDone={() => setRecovering(false)} />;
@@ -129,6 +142,7 @@ export default function RootNavigator() {
           <Stack.Screen name="Salida" component={EventScreen} />
           <Stack.Screen name="Rodada" component={GroupRideScreen} options={{ title: 'Modo rodada' }} />
           <Stack.Screen name="Informe rodada" component={RideReportScreen} options={{ title: 'Informe de participación' }} />
+          <Stack.Screen name="Seguridad" component={SafetyScreen} options={{ title: 'Seguridad y familia' }} />
           <Stack.Screen name="Retos" component={AchievementsScreen} options={{ title: 'Retos y logros' }} />
           <Stack.Screen name="Comunidad" component={CommunityScreen} />
           <Stack.Screen name="Ruta compartida" component={SharedRouteScreen} />
