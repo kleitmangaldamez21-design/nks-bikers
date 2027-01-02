@@ -1,4 +1,4 @@
-import { COUNTRY_IDS, googleMapsUrl, progress, ROUTES } from '../src/lib/tour';
+import { COUNTRY_IDS, googleMapsUrl, progress, ROUTES, TOTAL_PLANNED } from '../src/lib/tour';
 import { readFileSync } from 'node:fs';
 import { contains, COUNTRIES, firstVisits, parseCountry, summarize, visitedUnits } from '../src/lib/passport';
 import { appAlerts } from '../src/lib/alerts';
@@ -375,17 +375,18 @@ test('pasaporte: los distritos de El Salvador se agrupan por municipio', () => {
 });
 
 test('pasaporte de rutas: catálogo, niveles y puntos de control', () => {
-  assert.equal(ROUTES.length, 45);
-  assert.equal(new Set(ROUTES.map((r) => r.id)).size, 45);
-  const sql = ['0017_tour_passport', '0018_tour_phase2'].map((f) => readFileSync(`supabase/migrations/${f}.sql`, 'utf8')).join('');
+  assert.equal(ROUTES.length, TOTAL_PLANNED);
+  assert.equal(new Set(ROUTES.map((r) => r.id)).size, TOTAL_PLANNED);
+  const sql = ['0017_tour_passport', '0018_tour_phase2', '0019_tour_phase3'].map((f) => readFileSync(`supabase/migrations/${f}.sql`, 'utf8')).join('');
   for (const code of COUNTRY_IDS) {
-    const country = parseCountry(JSON.parse(readFileSync(`public/passport/${code.toLowerCase()}.json`, 'utf8')));
+    // De Panamá no hay límites en el repositorio: se comprueba con un rectángulo.
+    const country = code === 'PA' ? null : parseCountry(JSON.parse(readFileSync(`public/passport/${code.toLowerCase()}.json`, 'utf8')));
     const routes = ROUTES.filter((r) => r.country === code);
-    assert.equal(routes.length, code === 'SV' ? 15 : 10);
+    assert.equal(routes.length, { SV: 20, GT: 15, HN: 15, NI: 15, CR: 20, PA: 15 }[code]);
     for (const r of routes) {
       assert.ok(r.stops.length >= 2);
       r.stops.forEach((p, i) => {
-        assert.ok(country.units.some((u) => contains(u, p.lat, p.lon)), `${r.id}: ${p.name} fuera de ${code}`);
+        assert.ok(country ? country.units.some((u) => contains(u, p.lat, p.lon)) : p.lat > 7.1 && p.lat < 9.7 && p.lon > -83.1 && p.lon < -77.1, `${r.id}: ${p.name} fuera de ${code}`);
         assert.ok(sql.includes(`('${r.id}', ${i}, ${p.lat}, ${p.lon})`), `${r.id}: falta el punto ${p.name} en el SQL`);
       });
     }
@@ -393,7 +394,10 @@ test('pasaporte de rutas: catálogo, niveles y puntos de control', () => {
   // El nivel de El Salvador no se consigue con rutas de otros países.
   const abroad = ROUTES.filter((r) => r.country === 'GT').map((r) => ({ route_id: r.id, verified: true }));
   assert.equal(progress(abroad).levels[0].reached, false);
-  assert.equal(progress(abroad).countries[1].done, 10);
+  assert.equal(progress(abroad).countries[1].done, 15);
+  const everything = progress(ROUTES.map((r) => ({ route_id: r.id, verified: true })));
+  assert.ok([...everything.awards, ...everything.levels].every((a) => a.reached));
+  assert.equal(progress(abroad).awards.at(-1)!.reached, false);
   const stamps = ROUTES.slice(0, 5).map((r) => ({ route_id: r.id, verified: true }));
   assert.equal(progress(stamps).levels[0].reached, true);
   assert.equal(progress(stamps.map((x) => ({ ...x, verified: false }))).done.size, 0);

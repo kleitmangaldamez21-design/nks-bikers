@@ -50,7 +50,7 @@ export default function TourScreen() {
     return () => { active = false; };
   }, [country]));
 
-  const { done, levels, collections, countries } = progress(stamps);
+  const { done, levels, awards, collections, countries } = progress(stamps);
   const inCountry = ROUTES.filter((r) => r.country === country);
   const visited = new Set(stamps.filter((x) => !x.verified).map((x) => x.route_id));
   const distanceTo = (r: TourRoute) => (here ? haversine(
@@ -128,6 +128,14 @@ export default function TourScreen() {
           ? <Text key={c.id} style={s.text}>🏅 {c.name} completa</Text> : null))}
         {collections.map((c) => (c.done === c.total
           ? <Text key={c.id} style={s.text}>🎖️ Colección completa: {c.name}</Text> : null))}
+        <Text style={s.muted}>Reconocimientos</Text>
+        {awards.map((a) => (
+          <Text key={a.name} style={a.reached ? s.text : s.muted}>
+            {a.icon} {a.name}: {a.reached ? '¡Conseguido!'
+              : a.countries > 1 ? `sellos en ${a.countries} países` : `${a.routes} ${a.routes === 1 ? 'ruta' : 'rutas'}`}
+          </Text>
+        ))}
+        <Text style={s.muted}>Niveles</Text>
         {levels.map((l) => (
           <Text key={l.name} style={l.reached ? s.text : s.muted}>
             {l.icon} {l.name}: {l.reached ? '¡Conseguido!'
@@ -154,10 +162,6 @@ export default function TourScreen() {
 
       <TourRankingCard country={country} />
 
-      <Card style={{ opacity: 0.6 }}>
-        <Text style={s.text}>🔒 {TOTAL_PLANNED - ROUTES.length} rutas más · Próximamente</Text>
-        <Text style={s.muted}>Incluirán Costa Rica y Panamá.</Text>
-      </Card>
       <Text style={s.muted}>Las rutas aún no están validadas en carretera: confirma el estado del camino antes de salir. Coordenadas en parte de GeoNames (CC BY 4.0).</Text>
     </ScrollView>
   );
