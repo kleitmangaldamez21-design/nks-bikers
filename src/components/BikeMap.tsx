@@ -7,10 +7,11 @@ import { colors, MAP_STYLE } from '../theme';
 
 const SAN_SALVADOR: LngLat = [-89.2182, 13.6929];
 
-export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center, fitGuide = true }: {
+export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center, fitGuide = true, onPin }: {
   line?: LngLat[]; markers?: LngLat[]; follow?: boolean; showUser?: boolean;
   onLongPress?: (point: LngLat) => void;
   guide?: LngLat[]; pois?: MapPin[]; center?: LngLat; fitGuide?: boolean;
+  fit?: LngLat[]; onPin?: (id: string) => void;
 }) {
   const fit = !follow && line.length > 1;
   return (

@@ -19,15 +19,18 @@ function dot(color: string, size: number, label?: string) {
   return el;
 }
 
-export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center, fitGuide = true }: {
+export default function BikeMap({ line = [], markers = [], follow = false, showUser = false, onLongPress, guide = [], pois = [], center, fitGuide = true, fit, onPin }: {
   line?: LngLat[]; markers?: LngLat[]; follow?: boolean; showUser?: boolean;
   onLongPress?: (point: LngLat) => void;
   guide?: LngLat[]; pois?: MapPin[]; center?: LngLat; fitGuide?: boolean;
+  fit?: LngLat[]; onPin?: (id: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const press = useRef(onLongPress);
   press.current = onLongPress;
+  const pin = useRef(onPin);
+  pin.current = onPin;
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -93,7 +96,7 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
     const created = pois.map((p) => {
       const marker = new maplibregl.Marker({ element: dot(p.color ?? POI_COLOR[p.kind!], p.label ? 20 : 16, p.label) })
         .setLngLat(p.lngLat).setPopup(new maplibregl.Popup().setText(p.name)).addTo(map.current!);
-      marker.getElement().addEventListener('click', (e) => { e.stopPropagation(); marker.togglePopup(); });
+      marker.getElement().addEventListener('click', (e) => { e.stopPropagation(); marker.togglePopup(); pin.current?.(p.id); });
       return marker;
     });
     return () => created.forEach((c) => c.remove());
@@ -102,6 +105,11 @@ export default function BikeMap({ line = [], markers = [], follow = false, showU
   useEffect(() => {
     if (center) map.current?.easeTo({ center, zoom: 13 });
   }, [center?.[0], center?.[1]]);
+
+  const fitKey = JSON.stringify(fit);
+  useEffect(() => {
+    if (ready && fit && fit.length > 1) map.current?.fitBounds(bounds(fit), { padding: 30, duration: 0 });
+  }, [ready, fitKey]);
 
   const points = showUser && line.length ? [...markers, line[line.length - 1]] : markers;
   const pointsKey = JSON.stringify(points);

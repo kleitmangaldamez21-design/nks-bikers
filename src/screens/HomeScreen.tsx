@@ -168,6 +168,13 @@ export default function HomeScreen() {
         </Card>
       </Pressable>
 
+      <Pressable accessibilityRole="button" accessibilityLabel="Pasaporte de Rutas" onPress={() => nav.navigate('Misiones')}>
+        <Card>
+          <Heading icon="flag" title="Pasaporte de Rutas" />
+          <Text style={s.muted}>Misiones en moto por Centroamérica: complétalas y junta sellos.</Text>
+        </Card>
+      </Pressable>
+
       <Pressable accessibilityRole="button" accessibilityLabel="Pasaporte motociclista" onPress={() => nav.navigate('Pasaporte')}>
         <Card>
           <Heading icon="map" title="Pasaporte motociclista" />

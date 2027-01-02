@@ -1,15 +1,16 @@
-export type PoiKind = 'fuel' | 'workshop' | 'stop';
+export type PoiKind = 'fuel' | 'workshop' | 'stop' | 'lodging';
 export type Poi = { id: string; kind: PoiKind; name: string; lngLat: [number, number] };
 
 /** Marca en el mapa: un lugar (color según tipo) o un motociclista. */
 export type MapPin = { id: string; name: string; lngLat: [number, number]; kind?: PoiKind; color?: string; label?: string };
 
-export const POI_LABEL: Record<PoiKind, string> = { fuel: 'Gasolineras', workshop: 'Talleres', stop: 'Paradas' };
-export const POI_COLOR: Record<PoiKind, string> = { fuel: '#2E9BFF', workshop: '#B36BFF', stop: '#4CCB7A' };
+export const POI_LABEL: Record<PoiKind, string> = { fuel: 'Gasolineras', workshop: 'Talleres', stop: 'Paradas', lodging: 'Hoteles' };
+export const POI_COLOR: Record<PoiKind, string> = { fuel: '#2E9BFF', workshop: '#B36BFF', stop: '#4CCB7A', lodging: '#F2B233' };
 
 const FILTERS: Record<PoiKind, string[]> = {
   fuel: ['["amenity"="fuel"]'],
   workshop: ['["shop"~"^(motorcycle|motorcycle_repair|tyres)$"]'],
+  lodging: ['["tourism"~"^(hotel|hostel|guest_house|motel)$"]'],
   stop: ['["amenity"~"^(restaurant|cafe)$"]', '["tourism"="viewpoint"]', '["highway"="rest_area"]'],
 };
 

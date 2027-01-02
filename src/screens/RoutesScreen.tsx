@@ -148,7 +148,7 @@ export default function RoutesScreen() {
         )}
         <Text style={s.muted}>{route ? 'Lugares a lo largo de la ruta' : 'Lugares cerca del punto elegido o de ti'}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {(Object.keys(POI_LABEL) as PoiKind[]).map((k) => (
+          {(['fuel', 'workshop', 'stop'] as PoiKind[]).map((k) => (
             <View key={k} style={{ flexGrow: 1 }}>
               <Button variant="ghost" title={`● ${POI_LABEL[k]}`} onPress={() => nearby(k)} disabled={busy} />
             </View>

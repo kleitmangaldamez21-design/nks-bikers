@@ -1,3 +1,4 @@
+import { googleMapsUrl, progress, ROUTES } from '../src/lib/tour';
 import { readFileSync } from 'node:fs';
 import { contains, COUNTRIES, firstVisits, parseCountry, summarize, visitedUnits } from '../src/lib/passport';
 import { appAlerts } from '../src/lib/alerts';
@@ -371,4 +372,23 @@ test('pasaporte: los distritos de El Salvador se agrupan por municipio', () => {
   const libertad = summarize(sv, new Map()).departments.find((d) => d.name === 'La Libertad')!;
   assert.equal(libertad.groups.length, 6);
   assert.ok(libertad.groups.every((g) => g.name.startsWith('La Libertad ')));
+});
+
+test('pasaporte de rutas: catálogo, niveles y puntos de control', () => {
+  assert.equal(ROUTES.length, 15);
+  assert.equal(new Set(ROUTES.map((r) => r.id)).size, 15);
+  const sv = parseCountry(JSON.parse(readFileSync('public/passport/sv.json', 'utf8')));
+  const sql = readFileSync('supabase/migrations/0017_tour_passport.sql', 'utf8');
+  for (const r of ROUTES) {
+    assert.ok(r.stops.length >= 2);
+    r.stops.forEach((p, i) => {
+      assert.ok(sv.units.some((u) => contains(u, p.lat, p.lon)), `${r.id}: ${p.name} fuera de El Salvador`);
+      assert.ok(sql.includes(`('${r.id}', ${i}, ${p.lat}, ${p.lon})`), `${r.id}: falta el punto ${p.name} en el SQL`);
+    });
+  }
+  const stamps = ROUTES.slice(0, 5).map((r) => ({ route_id: r.id, verified: true }));
+  assert.equal(progress(stamps).levels[0].reached, true);
+  assert.equal(progress(stamps.map((x) => ({ ...x, verified: false }))).done.size, 0);
+  assert.equal(progress(stamps).levels[1].reached, false);
+  assert.ok(googleMapsUrl(ROUTES[11 - 0]).startsWith('https://www.google.com/maps/dir/?api=1&origin='));
 });

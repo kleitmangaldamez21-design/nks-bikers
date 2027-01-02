@@ -16,6 +16,8 @@ import EventsScreen from '../screens/EventsScreen';
 import NewEventScreen from '../screens/NewEventScreen';
 import HomeScreen from '../screens/HomeScreen';
 import PassportScreen from '../screens/PassportScreen';
+import TourScreen from '../screens/TourScreen';
+import TourRouteScreen from '../screens/TourRouteScreen';
 import AchievementsScreen from '../screens/AchievementsScreen';
 import GroupRideScreen from '../screens/GroupRideScreen';
 import FamilyViewScreen from '../screens/FamilyViewScreen';
@@ -42,7 +44,7 @@ import { UserIdContext } from './session';
 
 export type RootStack = {
   Principal: { screen: string; params?: { invited: boolean } } | undefined; Checklist: undefined; Recorrido: { id: string }; 'Mi garaje': undefined;
-  Perfil: undefined; 'Nueva salida': { id?: string } | undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; 'Repetición': { id: string }; Seguridad: { event?: string } | undefined; Retos: undefined; Pasaporte: undefined;
+  Perfil: undefined; 'Nueva salida': { id?: string } | undefined; Salida: { id: string }; Rodada: { id: string }; 'Informe rodada': { id: string }; 'Repetición': { id: string }; Seguridad: { event?: string } | undefined; Retos: undefined; Pasaporte: undefined; Misiones: undefined; 'Misión': { id: string };
   Comunidad: undefined; 'Ruta compartida': { id: string }; Viajes: undefined; Viaje: { id: string };
 };
 
@@ -148,6 +150,8 @@ export default function RootNavigator() {
           <Stack.Screen name="Repetición" component={ReplayScreen} options={{ title: 'Repetición de la rodada' }} />
           <Stack.Screen name="Retos" component={AchievementsScreen} options={{ title: 'Retos y logros' }} />
           <Stack.Screen name="Pasaporte" component={PassportScreen} options={{ title: 'Pasaporte motociclista' }} />
+          <Stack.Screen name="Misiones" component={TourScreen} options={{ title: 'Pasaporte de Rutas' }} />
+          <Stack.Screen name="Misión" component={TourRouteScreen} options={{ title: 'Ruta' }} />
           <Stack.Screen name="Comunidad" component={CommunityScreen} />
           <Stack.Screen name="Ruta compartida" component={SharedRouteScreen} />
           <Stack.Screen name="Nueva salida" component={NewEventScreen} />
