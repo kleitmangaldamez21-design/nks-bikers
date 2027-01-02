@@ -66,6 +66,9 @@ export default function PassportScreen() {
         <Meter label={`Recorrido de ${country.name}`} value={`${Math.floor((sum.done / sum.total) * 100)} %`}
           part={sum.done / sum.total} color={colors.primary} />
       </Card>
+      {code === 'sv' && (
+        <Text style={s.muted}>Desde mayo de 2024 cada municipio agrupa varios distritos (los antiguos municipios, como Metapán).</Text>
+      )}
       {data.rides === 0 && <Notice tone="muted" text="Graba tu primer recorrido en Rodar y aquí aparecerán tus sellos." />}
 
       {sum.departments.map((d, i) => (
@@ -77,7 +80,10 @@ export default function PassportScreen() {
           </Pressable>
           {open === i && d.groups.map((g) => (
             <View key={g.name} style={{ gap: 4 }}>
-              {!!g.name && <Text style={[s.text, { fontWeight: '700', marginTop: 6 }]}>{g.name}</Text>}
+              {!!g.name && (
+                <Text style={[s.text, { fontWeight: '700', marginTop: 6 }]}>Municipio de {g.name}</Text>
+              )}
+              {!!g.name && <Text style={[s.muted, { fontSize: 12 }]}>Distritos:</Text>}
               {g.places.map((p) => (
                 <Text key={p.name} style={p.date ? s.text : s.muted}>
                   {p.date ? `✅ ${p.name} · ${date(p.date)}` : `○ ${p.name}`}
