@@ -5,10 +5,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import BikeMap from '../components/BikeMap';
 import Chips from '../components/Chips';
+import TourRankingCard from '../components/TourRankingCard';
 import { Meter } from '../components/charts';
 import { Button, Card, Notice, errorText, s } from '../components/ui';
 import { formatDuration, formatKm, haversine } from '../lib/geo';
-import { COLLECTIONS, Collection, progress, ROUTES, TOTAL_PLANNED, TourRoute } from '../lib/tour';
+import { COLLECTIONS, Collection, COUNTRY_IDS, CountryId, progress, ROUTES, TOTAL_PLANNED, TOUR_COUNTRIES, TourRoute } from '../lib/tour';
 import type { RootStack } from '../navigation';
 import { LngLat, PlannedRoute } from '../services/routes';
 import { myStamps, routeGeometry, savedGeometry, Stamp } from '../services/tour';
@@ -25,6 +26,7 @@ export default function TourScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const [stamps, setStamps] = useState<Stamp[]>([]);
   const [geometry, setGeometry] = useState<Record<string, PlannedRoute>>({});
+  const [country, setCountry] = useState<CountryId>('SV');
   const [filter, setFilter] = useState(NONE);
   const [showFilters, setShowFilters] = useState(false);
   const [here, setHere] = useState<[number, number]>();
@@ -35,24 +37,26 @@ export default function TourScreen() {
     let active = true;
     myStamps().then((found) => { if (active) { setStamps(found); setError(''); } }).catch((e) => setError(errorText(e)));
     // Distancia y tiempo reales: se calculan una vez y quedan guardados. Si el servicio falla, se deja de intentar.
+    // Solo el país elegido, para no gastar cálculos que no se van a ver.
     (async () => {
-      for (const route of ROUTES) {
+      setNote('');
+      for (const route of ROUTES.filter((r) => r.country === country)) {
         const planned = await savedGeometry(route) ?? await routeGeometry(route).catch(() => null);
         if (!active) return;
         if (!planned) return setNote('No se pudo calcular la distancia de algunas rutas. Ábrelas para reintentar.');
         setGeometry((g) => ({ ...g, [route.id]: planned }));
       }
-      setNote('');
     })();
     return () => { active = false; };
-  }, []));
+  }, [country]));
 
-  const { done, levels, collections } = progress(stamps);
+  const { done, levels, collections, countries } = progress(stamps);
+  const inCountry = ROUTES.filter((r) => r.country === country);
   const visited = new Set(stamps.filter((x) => !x.verified).map((x) => x.route_id));
   const distanceTo = (r: TourRoute) => (here ? haversine(
     [here[0], here[1], 0, 0, 0], [r.stops[0].lat, r.stops[0].lon, 0, 0, 0]) : 0);
 
-  const list = ROUTES.filter((r) => {
+  const list = inCountry.filter((r) => {
     const time = geometry[r.id]?.duration_s;
     return (filter.collection === 'all' || r.collection === filter.collection)
       && (filter.difficulty === 'all' || r.difficulty === filter.difficulty)
@@ -66,6 +70,9 @@ export default function TourScreen() {
     try {
       const { coords } = await Location.getCurrentPositionAsync({});
       setHere([coords.latitude, coords.longitude]);
+      const away = (r: TourRoute) => haversine(
+        [coords.latitude, coords.longitude, 0, 0, 0], [r.stops[0].lat, r.stops[0].lon, 0, 0, 0]);
+      setCountry(ROUTES.reduce((a, b) => (away(b) < away(a) ? b : a)).country);
       setError('');
     } catch { setError('No pudimos obtener tu ubicación. Revisa el permiso del navegador.'); }
   };
@@ -78,6 +85,7 @@ export default function TourScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
       <Text style={s.muted}>Misiones en moto: complétalas grabando el recorrido y tomando una foto al final.</Text>
+      <Chips options={COUNTRY_IDS.map((id) => [id, TOUR_COUNTRIES[id]] as [CountryId, string])} value={country} onChange={setCountry} />
       <View style={{ height: 260, borderRadius: 18, overflow: 'hidden' }}>
         <BikeMap pois={pins} fit={pins.length > 1 ? pins.map((p) => p.lngLat) : undefined} center={pins.length === 1 ? pins[0].lngLat : undefined}
           onPin={(id) => nav.navigate('Misión', { id })} />
@@ -88,7 +96,6 @@ export default function TourScreen() {
       </View>
       {showFilters && (
         <Card>
-          <Text style={s.muted}>País: El Salvador (los demás, próximamente)</Text>
           <Chips options={[['all', 'Todas las colecciones'], ...(Object.entries(COLLECTIONS) as [Collection, string][])]}
             value={filter.collection} onChange={(collection) => setFilter({ ...filter, collection })} />
           <Chips options={options('Toda dificultad', ['Fácil', 'Media', 'Exigente'])} value={filter.difficulty}
@@ -108,18 +115,28 @@ export default function TourScreen() {
       <Card>
         <Text style={s.title}>🏆 Reto Centroamérica: Las {TOTAL_PLANNED} Rutas</Text>
         <Meter label="Rutas selladas" value={`${done.size} de ${TOTAL_PLANNED}`} part={done.size / TOTAL_PLANNED} color={colors.primary} />
+        {countries.map((c) => (
+          <Meter key={c.id} label={c.name} value={`${c.done} de ${c.total}`} part={c.done / c.total}
+            color={c.done === c.total ? colors.success : colors.primary} />
+        ))}
+        <Text style={s.muted}>Por colección</Text>
         {collections.map((c) => (
           <Meter key={c.id} label={c.name} value={`${c.done} de ${c.total}`} part={c.done / c.total}
             color={c.done === c.total ? colors.success : colors.primary} />
         ))}
+        {countries.map((c) => (c.done === c.total
+          ? <Text key={c.id} style={s.text}>🏅 {c.name} completa</Text> : null))}
+        {collections.map((c) => (c.done === c.total
+          ? <Text key={c.id} style={s.text}>🎖️ Colección completa: {c.name}</Text> : null))}
         {levels.map((l) => (
           <Text key={l.name} style={l.reached ? s.text : s.muted}>
-            {l.icon} {l.name}: {l.reached ? '¡Conseguido!' : `${l.routes} rutas${l.countries > 1 ? ` en ${l.countries} países` : ''}`}
+            {l.icon} {l.name}: {l.reached ? '¡Conseguido!'
+              : `${l.routes} rutas${l.only ? ` en ${TOUR_COUNTRIES[l.only]}` : ` en ${l.countries} países`}`}
           </Text>
         ))}
       </Card>
 
-      <Text style={s.title}>{here ? 'Más cercanas' : 'Rutas disponibles'} ({list.length})</Text>
+      <Text style={s.title}>{here ? 'Más cercanas' : 'Rutas disponibles'} · {TOUR_COUNTRIES[country]} ({list.length})</Text>
       {list.length === 0 && <Notice tone="muted" text="Ninguna ruta coincide con esos filtros." />}
       {list.map((r) => (
         <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={r.name} onPress={() => nav.navigate('Misión', { id: r.id })}>
@@ -135,11 +152,13 @@ export default function TourScreen() {
         </Pressable>
       ))}
 
+      <TourRankingCard country={country} />
+
       <Card style={{ opacity: 0.6 }}>
         <Text style={s.text}>🔒 {TOTAL_PLANNED - ROUTES.length} rutas más · Próximamente</Text>
-        <Text style={s.muted}>Guatemala, Honduras y Nicaragua; después Costa Rica y Panamá.</Text>
+        <Text style={s.muted}>Incluirán Costa Rica y Panamá.</Text>
       </Card>
-      <Text style={s.muted}>Las rutas aún no están validadas en carretera: confirma el estado del camino antes de salir.</Text>
+      <Text style={s.muted}>Las rutas aún no están validadas en carretera: confirma el estado del camino antes de salir. Coordenadas en parte de GeoNames (CC BY 4.0).</Text>
     </ScrollView>
   );
 }

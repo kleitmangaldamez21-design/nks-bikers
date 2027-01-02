@@ -43,8 +43,8 @@ Retos del mes (meta de kilómetros a elegir), logros permanentes y rutas complet
 ### Pasaporte motociclista
 Municipios (distritos en El Salvador, cantones en Costa Rica) tocados por los recorridos grabados, por país y departamento, en SV, GT, HN, NI y CR. No requiere SQL. Los límites están en `public/passport/` (licencias en `LICENSES.md`) y se regeneran con `python3 scripts/passport/build.py` (requiere `pip install shapely`); si cambian, subir `DATA_VERSION` en `src/lib/passport.ts`.
 
-### Pasaporte de Rutas (Fase 1)
-15 misiones en El Salvador (`src/lib/tour.ts`), colecciones, niveles, sellos con recorrido GPS (90 %) y foto. **Requiere `0017_tour_passport.sql`** para los sellos; el explorador y las fichas funcionan sin él. La distancia y el trazado usan la Edge Function `route`. Los puntos son aproximados y las rutas **no están validadas en carretera**. Si cambia el catálogo, actualizar también `tour_checkpoints` (las pruebas comparan ambos).
+### Pasaporte de Rutas (Fases 1 y 2)
+45 misiones (`src/lib/tour.ts`): 15 en El Salvador y 10 en Guatemala, Honduras y Nicaragua, con colecciones regionales, niveles, sellos con recorrido GPS (90 %) y foto, y ranking voluntario por país. **Requiere `0017_tour_passport.sql` y `0018_tour_phase2.sql`**; el explorador y las fichas funcionan sin ellos. La distancia y el trazado usan la Edge Function `route`. Los puntos son aproximados (en parte de [GeoNames](https://www.geonames.org), CC BY 4.0) y las rutas **no están validadas en carretera**. Si cambia el catálogo, actualizar también `tour_checkpoints` en una migración nueva (las pruebas comparan ambos). El servidor comprueba propiedad, puntos y foto, pero el recorrido lo envía la app: no sirve como prueba para premios con valor.
 Pendiente: fotos representativas, mapas sin conexión, ranking por país, rutas de los demás países. El servidor comprueba los puntos de la ruta y la foto; el 90 % del trazado se comprueba en el dispositivo.
 
 ### Comunidad

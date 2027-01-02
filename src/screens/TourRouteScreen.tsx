@@ -11,7 +11,7 @@ import { formatDuration, formatKm } from '../lib/geo';
 import { toGpx } from '../lib/gpx';
 import { openExternal } from '../lib/links';
 import { Poi, POI_LABEL, PoiKind } from '../lib/poi';
-import { COLLECTIONS, googleMapsUrl, ROUTES, wazeUrl } from '../lib/tour';
+import { COLLECTIONS, googleMapsUrl, ROUTES, TOUR_COUNTRIES, wazeUrl } from '../lib/tour';
 import type { RootStack } from '../navigation';
 import { useUserId } from '../navigation/session';
 import { findPois } from '../services/places';
@@ -76,7 +76,7 @@ export default function TourRouteScreen() {
         <BikeMap guide={line} pois={pois} />
       </View>
       <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.muted}>{COLLECTIONS[route.collection]} · El Salvador</Text>
+        <Text style={s.muted}>{COLLECTIONS[route.collection]} · {TOUR_COUNTRIES[route.country]}</Text>
         <Text style={s.title}>{route.name}</Text>
         <Text style={s.text}>{route.summary}</Text>
         <Notice text={error} />

@@ -1,4 +1,4 @@
-import { googleMapsUrl, progress, ROUTES } from '../src/lib/tour';
+import { COUNTRY_IDS, googleMapsUrl, progress, ROUTES } from '../src/lib/tour';
 import { readFileSync } from 'node:fs';
 import { contains, COUNTRIES, firstVisits, parseCountry, summarize, visitedUnits } from '../src/lib/passport';
 import { appAlerts } from '../src/lib/alerts';
@@ -375,17 +375,25 @@ test('pasaporte: los distritos de El Salvador se agrupan por municipio', () => {
 });
 
 test('pasaporte de rutas: catálogo, niveles y puntos de control', () => {
-  assert.equal(ROUTES.length, 15);
-  assert.equal(new Set(ROUTES.map((r) => r.id)).size, 15);
-  const sv = parseCountry(JSON.parse(readFileSync('public/passport/sv.json', 'utf8')));
-  const sql = readFileSync('supabase/migrations/0017_tour_passport.sql', 'utf8');
-  for (const r of ROUTES) {
-    assert.ok(r.stops.length >= 2);
-    r.stops.forEach((p, i) => {
-      assert.ok(sv.units.some((u) => contains(u, p.lat, p.lon)), `${r.id}: ${p.name} fuera de El Salvador`);
-      assert.ok(sql.includes(`('${r.id}', ${i}, ${p.lat}, ${p.lon})`), `${r.id}: falta el punto ${p.name} en el SQL`);
-    });
+  assert.equal(ROUTES.length, 45);
+  assert.equal(new Set(ROUTES.map((r) => r.id)).size, 45);
+  const sql = ['0017_tour_passport', '0018_tour_phase2'].map((f) => readFileSync(`supabase/migrations/${f}.sql`, 'utf8')).join('');
+  for (const code of COUNTRY_IDS) {
+    const country = parseCountry(JSON.parse(readFileSync(`public/passport/${code.toLowerCase()}.json`, 'utf8')));
+    const routes = ROUTES.filter((r) => r.country === code);
+    assert.equal(routes.length, code === 'SV' ? 15 : 10);
+    for (const r of routes) {
+      assert.ok(r.stops.length >= 2);
+      r.stops.forEach((p, i) => {
+        assert.ok(country.units.some((u) => contains(u, p.lat, p.lon)), `${r.id}: ${p.name} fuera de ${code}`);
+        assert.ok(sql.includes(`('${r.id}', ${i}, ${p.lat}, ${p.lon})`), `${r.id}: falta el punto ${p.name} en el SQL`);
+      });
+    }
   }
+  // El nivel de El Salvador no se consigue con rutas de otros países.
+  const abroad = ROUTES.filter((r) => r.country === 'GT').map((r) => ({ route_id: r.id, verified: true }));
+  assert.equal(progress(abroad).levels[0].reached, false);
+  assert.equal(progress(abroad).countries[1].done, 10);
   const stamps = ROUTES.slice(0, 5).map((r) => ({ route_id: r.id, verified: true }));
   assert.equal(progress(stamps).levels[0].reached, true);
   assert.equal(progress(stamps.map((x) => ({ ...x, verified: false }))).done.size, 0);

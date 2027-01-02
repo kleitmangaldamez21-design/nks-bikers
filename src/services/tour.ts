@@ -75,3 +75,22 @@ export async function removeOwnTourPhotos(userId: string) {
   const { error } = await bucket().remove(data.map((f) => `${userId}/${f.name}`));
   if (error) throw new Error('No se pudo borrar la foto.');
 }
+
+export type TourRanking = {
+  joined: boolean; participants: number;
+  rows: { name: string; me: boolean; routes: number }[];
+};
+
+const failed18 = (code: string | undefined, message: string) => new Error(
+  code === 'PGRST202' ? 'Falta ejecutar el script 0018 en Supabase.' : message);
+
+export async function tourRanking(country: string): Promise<TourRanking> {
+  const { data, error } = await supabase.rpc('tour_ranking', { country });
+  if (error) throw failed18(error.code, 'No se pudo cargar el ranking.');
+  return data as TourRanking;
+}
+
+export async function setTourRanking(joined: boolean) {
+  const { error } = await supabase.rpc('set_tour_ranking', { joined });
+  if (error) throw failed18(error.code, 'No se pudo cambiar tu participación.');
+}
