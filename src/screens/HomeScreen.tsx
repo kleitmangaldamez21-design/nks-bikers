@@ -168,6 +168,13 @@ export default function HomeScreen() {
         </Card>
       </Pressable>
 
+      <Pressable accessibilityRole="button" accessibilityLabel="Pasaporte motociclista" onPress={() => nav.navigate('Pasaporte')}>
+        <Card>
+          <Heading icon="map" title="Pasaporte motociclista" />
+          <Text style={s.muted}>Los municipios que ya recorriste en El Salvador, Guatemala, Honduras, Nicaragua y Costa Rica.</Text>
+        </Card>
+      </Pressable>
+
       <Pressable accessibilityRole="button" accessibilityLabel="Comunidad" onPress={() => nav.navigate('Comunidad')}>
         <Card>
           <Heading icon="globe" title="Comunidad" />

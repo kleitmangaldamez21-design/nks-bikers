@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { contains, COUNTRIES, firstVisits, parseCountry, summarize, visitedUnits } from '../src/lib/passport';
 import { appAlerts } from '../src/lib/alerts';
 import { groupOf } from '../src/lib/checklist';
 import { parseDate } from '../src/lib/garage';
@@ -330,4 +332,43 @@ test('enlace familiar y contactos de emergencia', () => {
   assert.throws(() => withContact(list, 'x', '123'));
   for (let i = 1; i < 5; i++) list = withContact(list, '', `5037000000${i}`);
   assert.throws(() => withContact(list, '', '50379999999'));
+});
+
+test('pasaporte: límites reales y recorridos', () => {
+  const read = (code: string) => parseCountry(JSON.parse(readFileSync(`public/passport/${code}.json`, 'utf8')));
+  const countries = COUNTRIES.map(read);
+  const where = (lat: number, lon: number) => countries.flatMap((c) => c.units
+    .filter((u) => contains(u, lat, lon)).map((u) => `${c.code}:${u.name}`));
+  assert.deepEqual(where(13.6989, -89.1914), ['sv:San Salvador']);
+  assert.deepEqual(where(13.4883, -89.3222), ['sv:La Libertad']);
+  assert.deepEqual(where(14.6407, -90.5133), ['gt:Guatemala']);
+  assert.deepEqual(where(14.0818, -87.2068), ['hn:Distrito Central']);
+  assert.deepEqual(where(12.1364, -86.2514), ['ni:Managua']);
+  assert.deepEqual(where(9.9333, -84.0833), ['cr:San José']);
+  assert.deepEqual(where(13.0, -90.5), []);
+
+  const sv = countries[0];
+  assert.equal(sv.units.length, 262);
+  assert.equal(sv.groups.length, 44);
+  const track = (points: [number, number][]) => points.map(([lat, lon], i) => [lat, lon, i * 1000, 10, 5] as TrackPoint);
+  // De San Salvador a Santa Tecla.
+  const keys = visitedUnits(track([[13.6989, -89.1914], [13.69, -89.22], [13.6769, -89.2797]]), countries);
+  const names = keys.map((k) => sv.units[Number(k.split(':')[1])].name);
+  assert.ok(names.includes('San Salvador') && names.includes('Santa Tecla'), names.join());
+
+  const visits = firstVisits([
+    { started_at: '2026-05-02', keys }, { started_at: '2026-03-01', keys: [keys[0]] },
+  ]);
+  assert.equal(visits.get(keys[0]), '2026-03-01');
+  const sum = summarize(sv, visits);
+  assert.equal(sum.done, keys.length);
+  assert.equal(sum.total, 262);
+  assert.ok(sum.departmentsDone >= 2);
+});
+
+test('pasaporte: los distritos de El Salvador se agrupan por municipio', () => {
+  const sv = parseCountry(JSON.parse(readFileSync('public/passport/sv.json', 'utf8')));
+  const libertad = summarize(sv, new Map()).departments.find((d) => d.name === 'La Libertad')!;
+  assert.equal(libertad.groups.length, 6);
+  assert.ok(libertad.groups.every((g) => g.name.startsWith('La Libertad ')));
 });

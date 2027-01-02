@@ -40,6 +40,9 @@ Seguridad para la familia (requiere `0014_family_safety.sql`): enlace temporal s
 
 Retos del mes (meta de kilómetros a elegir), logros permanentes y rutas completadas, calculados de los recorridos propios; no requiere SQL. La meta elegida y las rutas ya revisadas se guardan en el dispositivo. No premia la velocidad.
 
+### Pasaporte motociclista
+Municipios (distritos en El Salvador, cantones en Costa Rica) tocados por los recorridos grabados, por país y departamento, en SV, GT, HN, NI y CR. No requiere SQL. Los límites están en `public/passport/` (licencias en `LICENSES.md`) y se regeneran con `python3 scripts/passport/build.py` (requiere `pip install shapely`); si cambian, subir `DATA_VERSION` en `src/lib/passport.ts`.
+
 ### Comunidad
 
 Operativo en la web, pendiente de prueba con usuarios reales. Requiere `0010_community.sql` y `0011_feed.sql`.
